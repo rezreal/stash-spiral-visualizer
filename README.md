@@ -16,14 +16,23 @@ Nothing leaves the browser; no server-side component.
 
 ## Install
 
-Add the package source (the `index.yml` built by `./build.sh`) under
-Settings › Plugins › Available Plugins, or copy `spiralviz.yml`,
-`spiralviz.js` and `spiralviz.css` (plus the `assets/` folder when the
-visuals need one) into a `spiralviz` folder in stash's `plugins` directory
-and reload plugins. Open an audio-only scene and press play.
+**From the Plugin Manager**: Settings › Plugins › Available Plugins › Add
+Source, with the source URL
+
+    https://rezreal.github.io/stash-spiral-visualizer/index.yml
+
+then install Spiral Visualizer from that source.
+
+**Manually**: copy `spiralviz.yml`, `spiralviz.js`, `spiralviz.css` and the
+`assets/` folder (the MilkDrop presets) into a `spiralviz` folder in stash's
+`plugins` directory and reload plugins.
+
+Open an audio-only scene and press play.
 
 Build from source: `npm install`, then `npm run check` (type check, tests,
-bundle) or `./build.sh` for the package.
+bundle) or `./build.sh` for the package source in `dist/`. Every push to
+`main` tests, builds and publishes it to GitHub Pages
+(`.github/workflows/release.yml`).
 
 ## When it shows
 
