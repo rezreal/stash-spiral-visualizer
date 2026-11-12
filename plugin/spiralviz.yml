@@ -1,0 +1,170 @@
+name: Spiral Visualizer
+description: >-
+  Visuals for audio-only scenes (mp3/m4a sessions that show a black frame in
+  stash's player): a hypnotic spiral or MilkDrop presets, pulsing at a rate
+  that follows the session's arc (induction, trance, wake-up), reacting to the
+  audio, with your own keywords from the subtitles fading in once they have
+  been spoken. No hard flashes.
+version: 0.1.0
+url: https://github.com/stashapp/stash
+
+ui:
+  javascript:
+    - spiralviz.js
+  css:
+    - spiralviz.css
+  # renderer assets (presets, extra bundles) live in plugin/assets/ and are
+  # served at /plugin/spiralviz/assets/...
+  assets:
+    /: assets
+
+settings:
+  showFor:
+    displayName: Show visuals for
+    description: >-
+      audio (default): only scenes whose file has no video stream (stash
+      reports width/height 0 and no video codec). always: every scene, drawn
+      over the video. never: off. The control in the player's top-left corner
+      also turns the visuals off for the rest of the page view.
+    type: STRING
+  visual:
+    displayName: Visual
+    description: >-
+      Which visual to draw: spiral (default) or butterchurn (MilkDrop
+      presets). An unknown name, or a visual the browser can't run (e.g. no
+      WebGL), falls back to the next one. The control can switch for the page
+      view.
+    type: STRING
+  inductionHz:
+    displayName: Induction pulse (Hz, start-end)
+    description: >-
+      Pulse rate during the induction, gliding from the first to the second
+      value. Default "10-6". A single number keeps it steady. All rates are
+      kept within 0.5-40 Hz.
+    type: STRING
+  tranceHz:
+    displayName: Trance pulse (Hz, start-end)
+    description: >-
+      Pulse rate during the trance (between the induction and the wake-up).
+      Default "6-5".
+    type: STRING
+  wakeupHz:
+    displayName: Wake-up pulse (Hz, start-end)
+    description: >-
+      Pulse rate during the wake-up, until the end of the track. Default
+      "5-12".
+    type: STRING
+  inductionEnd:
+    displayName: Trance starts at (% of the track)
+    description: >-
+      Where the induction ends and the trance begins, in percent of the
+      track's length. Default 15. A trance marker on the scene overrides it.
+    type: NUMBER
+  wakeupStart:
+    displayName: Wake-up starts at (% of the track)
+    description: >-
+      Where the trance ends and the wake-up begins, in percent of the track's
+      length. Default 85. A wake-up marker on the scene overrides it. Must not
+      be below "Trance starts at" (both defaults are used then).
+    type: NUMBER
+  tranceMarkers:
+    displayName: Trance marker names
+    description: >-
+      Comma-separated words or phrases. The first scene marker whose title or
+      primary tag contains one of them as a whole word (any case) marks where
+      the trance starts. Default "trance, deepener, deepening, deepen".
+    type: STRING
+  wakeupMarkers:
+    displayName: Wake-up marker names
+    description: >-
+      Comma-separated words or phrases. The first matching marker after the
+      trance start marks where the wake-up starts. Default "wakeup, wake up,
+      wake-up, awakening, emerge, emergence, count up".
+    type: STRING
+  pulseCurve:
+    displayName: Custom pulse curve (advanced)
+    description: >-
+      Optional. Replaces the three phases with your own points, time:Hz
+      separated by commas, the time as a percentage of the track or in
+      seconds / m:ss, e.g. "0%:10, 15%:6, 85%:5, 100%:12" or "0:8, 5:00:5,
+      100%:10". The rate glides smoothly between points and stays flat before
+      the first and after the last.
+    type: STRING
+  pulseBrightness:
+    displayName: Pulse brightness (%)
+    description: >-
+      How much the brightness may breathe with the pulse, as a gentle sine:
+      0-10 %, default 4. 0 = the pulse shows only in the motion. There are
+      never hard flashes; with the system's reduce-motion setting the motion
+      is calmed as well.
+    type: NUMBER
+  keywords:
+    displayName: Keywords
+    description: >-
+      Optional. Comma-separated words or phrases to show big in the centre
+      when the voice says them, read from the scene's subtitles (whole words,
+      any case). Each one appears only once it has been spoken - never
+      earlier, and not for parts you skip. Empty (default): off.
+    type: STRING
+  captionLang:
+    displayName: Subtitle language for keywords
+    description: >-
+      Language code of the subtitles to read the keywords from, e.g. "en".
+      Default: the scene's first subtitle file.
+    type: STRING
+  keywordDelayMs:
+    displayName: Keyword delay (ms)
+    description: >-
+      How long after the estimated moment a word is spoken it appears. Default
+      300, at most 5000. The moment is estimated from where the word sits in
+      its subtitle line.
+    type: NUMBER
+  keywordHoldMs:
+    displayName: Keyword hold (ms)
+    description: >-
+      How long a keyword stays fully visible between its 250 ms fade-in and
+      600 ms fade-out. Default 900 (200-10000). Words show one at a time;
+      one that has waited more than 2 s is skipped.
+    type: NUMBER
+  spiralArms:
+    displayName: Spiral arms
+    description: >-
+      Number of arms of the spiral. Default 2.
+    type: NUMBER
+  spiralTwist:
+    displayName: Spiral twist
+    description: >-
+      How tightly the arms wind: turns from the centre to the edge. Default 6;
+      lower is more open, higher is tighter.
+    type: NUMBER
+  spiralSpeed:
+    displayName: Spiral speed (rotations per minute)
+    description: >-
+      Base rotation speed of the spiral in rotations per minute. Default 12.
+      The pulse and calm (from other plugins) modulate it around this value.
+    type: NUMBER
+  spiralColors:
+    displayName: Spiral colours
+    description: >-
+      Two or more hex colours the arms alternate between, comma-separated.
+      Default "#000000,#f2f2f2" (black and off-white).
+    type: STRING
+  spiralStyle:
+    displayName: Spiral style
+    description: >-
+      classic (default): crisp arms in the spiral colours. colour: the
+      colours blend into a slowly shifting gradient. glow: soft, blurred arms
+      with a gentle glow.
+    type: STRING
+  butterchurnPresets:
+    displayName: MilkDrop presets
+    description: >-
+      Optional. Comma-separated preset names (or parts of names) to restrict
+      the Butterchurn visual to. Empty (default): all bundled presets.
+    type: STRING
+  butterchurnCycleSec:
+    displayName: MilkDrop preset cycle (seconds)
+    description: >-
+      Seconds before Butterchurn blends to the next preset. Default 60; 0
+      keeps one preset.
+    type: NUMBER
