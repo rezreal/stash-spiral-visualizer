@@ -5,7 +5,7 @@ description: >-
   that follows the session's arc (induction, trance, wake-up), reacting to the
   audio, with your own keywords from the subtitles fading in once they have
   been spoken. No hard flashes.
-version: 0.1.0
+version: 0.1.1
 url: https://github.com/rezreal/stash-spiral-visualizer
 
 ui:
@@ -93,10 +93,11 @@ settings:
   pulseBrightness:
     displayName: Pulse brightness (%)
     description: >-
-      How much the brightness may breathe with the pulse, as a gentle sine:
-      0-10 %, default 4. 0 = the pulse shows only in the motion. There are
-      never hard flashes; with the system's reduce-motion setting the motion
-      is calmed as well.
+      How strongly the brightness pulses at the pulse rate, as a soft sine:
+      0-10 %, default 8. 0 turns the pulse off (the spiral then just turns).
+      Capped at 10 %, below the WCAG general-flash threshold; there are never
+      hard flashes, and with the system's reduce-motion setting the pulse is
+      halved and the turning slowed.
     type: NUMBER
   keywords:
     displayName: Keywords
@@ -140,8 +141,9 @@ settings:
   spiralSpeed:
     displayName: Spiral speed (rotations per minute)
     description: >-
-      Base rotation speed of the spiral in rotations per minute. Default 12.
-      The pulse and calm (from other plugins) modulate it around this value.
+      Rotation speed of the spiral in rotations per minute. Default 6, a slow
+      steady turn. Loud passages add at most 8 %, slowly; calm (from other
+      plugins) slows it.
     type: NUMBER
   spiralColors:
     displayName: Spiral colours

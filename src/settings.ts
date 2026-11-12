@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tranceMarkers: parseList(DEFAULT_TRANCE_MARKERS),
   wakeupMarkers: parseList(DEFAULT_WAKEUP_MARKERS),
   pulseCurve: [],
-  pulseBrightness: 4,
+  pulseBrightness: 8,
   keywords: [],
   captionLang: "",
   keywordDelayMs: 300,

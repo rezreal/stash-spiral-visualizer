@@ -2,13 +2,14 @@
 // renderer's running state and the settings; the GL code only uploads the
 // result. Pure, so the motion rules are unit-tested.
 //
-// Photosensitivity: the entrainment pulse drives MOTION (a slow sine
-// breathing of zoom and twist and a slight swell of the rotation speed), not
-// light. Brightness follows the pulse only as a sine dip whose depth is
-// capped by frame.brightnessDepth (itself <= 10 %), halved under reduced
-// motion and scaled down by calm: never a hard edge, never a square wave.
-// Audio and calm move speed and contrast only through smoothed values, so
-// nothing jumps from one frame to the next.
+// The spiral turns slowly and steadily; the entrainment pulse is a soft
+// brightness pulse, not motion (zoom or speed wobbling at 5-10 Hz reads as
+// vibration). Photosensitivity: the brightness follows the pulse only as a
+// sine dip whose depth is capped by frame.brightnessDepth (itself <= 10 %,
+// under the WCAG general-flash threshold), halved under reduced motion and
+// scaled down by calm: never a hard edge, never a square wave. Audio and calm
+// move speed and contrast only through slowly smoothed values, so nothing
+// jumps from one frame to the next.
 
 import type { VisualFrame } from "../types.ts";
 import { MAX_COLORS, type Rgb, type SpiralSettings, type SpiralStyle } from "./settings.ts";
@@ -20,20 +21,14 @@ export const PAUSED_DRIFT = 0.1;
 /** time constant of the play/pause ease; ~95 % of the change after 1 s */
 export const PLAY_TAU_SEC = 1 / 3;
 /** time constant of the audio drive smoothing */
-export const DRIVE_TAU_SEC = 0.6;
+export const DRIVE_TAU_SEC = 2;
 /** time constant of the extra calm smoothing (the core smooths too) */
 export const CALM_TAU_SEC = 1;
 /** longest step integrated at once (a background tab can hand us seconds) */
 export const MAX_DT_SEC = 0.1;
 
-/** zoom breathing amplitude (±4 %) */
-export const ZOOM_BREATH = 0.04;
-/** twist breathing amplitude (±2 %) */
-export const TWIST_BREATH = 0.02;
-/** rotation speed swell from the pulse (±6 %) */
-export const SPEED_SWELL = 0.06;
-/** extra speed at full audio drive (+30 %) */
-export const AUDIO_SPEED = 0.3;
+/** extra speed at full audio drive (+8 %): the turn stays slow and steady */
+export const AUDIO_SPEED = 0.08;
 /** extra band contrast at full audio drive (+15 %) */
 export const AUDIO_CONTRAST = 0.15;
 /** speed at calm = 1: 40 % */
@@ -169,13 +164,11 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
     (1 - (1 - CALM_SPEED_MIN) * calm) *
     (reduced ? REDUCED_MOTION_SPEED : 1) *
     play *
-    (1 + AUDIO_SPEED * drive) *
-    (1 + SPEED_SWELL * pulseAmp * wave * (reduced ? 0.5 : 1));
+    (1 + AUDIO_SPEED * drive);
   const omega = (settings.speedRpm * TAU) / 60;
   let angle = (state.angle + omega * speed * dt) % TAU;
   if (angle < 0) angle += TAU;
 
-  const breath = reduced ? 0 : pulseAmp * wave;
   const depth =
     Math.min(Math.max(finiteOr(frame.brightnessDepth, 0), 0), MAX_BRIGHTNESS_DEPTH) * (reduced ? 0.5 : 1) * pulseAmp;
 
@@ -183,8 +176,8 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
   return {
     uniforms: {
       angle,
-      zoom: 1 + ZOOM_BREATH * breath,
-      twist: settings.twist * (1 + TWIST_BREATH * breath),
+      zoom: 1,
+      twist: settings.twist,
       arms: settings.arms,
       style: styleIndex(settings.style),
       contrast: (1 + AUDIO_CONTRAST * drive) * (1 - (1 - CALM_CONTRAST_MIN) * calm),

@@ -9,7 +9,6 @@ import {
   PAUSED_DRIFT,
   REDUCED_MOTION_SPEED,
   spiralUniforms,
-  ZOOM_BREATH,
   type SpiralState,
 } from "../../../src/render/spiral/uniforms.ts";
 import type { VisualFrame } from "../../../src/render/types.ts";
@@ -73,7 +72,7 @@ describe("spiralUniforms rotation", () => {
 
   it("audio speeds up a little, bounded", () => {
     const loud = rate({ level: 1, bass: 1 }) / rate({});
-    assert.ok(loud > 1.1 && loud <= 1.3 + 1e-9, `loud ${loud}`);
+    assert.ok(loud > 1.04 && loud <= 1.08 + 1e-9, `loud ${loud}`);
     const over = rate({ level: 5, bass: 5 }) / rate({});
     assert.ok(Math.abs(over - loud) < 1e-9, "inputs above 1 are clamped");
   });
@@ -115,27 +114,14 @@ describe("spiralUniforms pulse", () => {
     return spiralUniforms(frame({ ...over, pulsePhase: phase }), settled.state, S).uniforms;
   };
 
-  it("breathes the zoom by ±4 % along a sine of the phase", () => {
-    assert.ok(Math.abs(at(0.25).zoom - (1 + ZOOM_BREATH)) < 1e-9);
-    assert.ok(Math.abs(at(0.75).zoom - (1 - ZOOM_BREATH)) < 1e-9);
-    assert.ok(Math.abs(at(0).zoom - 1) < 1e-9);
-    assert.ok(Math.abs(at(3.25).zoom - at(0.25).zoom) < 1e-9, "only the fractional phase matters");
-  });
-
-  it("breathes the twist gently", () => {
-    assert.ok(at(0.25).twist > 6 && at(0.25).twist < 6.2);
-    assert.ok(at(0.75).twist < 6 && at(0.75).twist > 5.8);
-  });
-
-  it("calm halves the pulse amplitude", () => {
-    const full = at(0.25).zoom - 1;
-    const calm = at(0.25, { calm: 1 }).zoom - 1;
-    assert.ok(Math.abs(calm / full - 0.5) < 1e-6);
-  });
-
-  it("reduced motion stops the breathing", () => {
-    assert.equal(at(0.25, { reducedMotion: true }).zoom, 1);
-    assert.equal(at(0.25, { reducedMotion: true }).twist, 6);
+  it("never moves the spiral with the pulse: zoom, twist and turning speed stay steady", () => {
+    for (const phase of [0, 0.25, 0.5, 0.75]) {
+      assert.equal(at(phase).zoom, 1);
+      assert.equal(at(phase).twist, 6);
+    }
+    const settled = run(Array.from({ length: 600 }, () => frame()));
+    const step = (phase: number) => spiralUniforms(frame({ pulsePhase: phase }), settled.state, S).uniforms.angle;
+    assert.ok(Math.abs(step(0.25) - step(0.75)) < 1e-12, "the pulse doesn't change the rotation");
   });
 
   it("brightness is a sine dip no deeper than brightnessDepth", () => {

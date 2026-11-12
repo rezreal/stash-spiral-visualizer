@@ -16,7 +16,7 @@ describe("parseSettings", () => {
     assert.equal(d.wakeupStart, 85);
     assert.deepEqual(d.tranceMarkers, ["trance", "deepener", "deepening", "deepen"]);
     assert.deepEqual(d.wakeupMarkers, ["wakeup", "wake up", "wake-up", "awakening", "emerge", "emergence", "count up"]);
-    assert.equal(d.pulseBrightness, 4);
+    assert.equal(d.pulseBrightness, 8);
     assert.deepEqual(d.keywords, []);
     assert.equal(d.keywordDelayMs, 300);
     assert.equal(d.keywordHoldMs, 900);

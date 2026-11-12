@@ -24,7 +24,7 @@ export const MAX_COLORS = 8;
 export const SPIRAL_DEFAULTS: SpiralSettings = {
   arms: 2,
   twist: 6,
-  speedRpm: 12,
+  speedRpm: 6,
   style: "classic",
   colors: [
     [0, 0, 0],

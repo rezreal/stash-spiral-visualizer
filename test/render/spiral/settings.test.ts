@@ -15,7 +15,7 @@ describe("spiral settings", () => {
     assert.deepEqual(parseSpiralSettings(undefined), SPIRAL_DEFAULTS);
     assert.equal(SPIRAL_DEFAULTS.arms, 2);
     assert.equal(SPIRAL_DEFAULTS.twist, 6);
-    assert.equal(SPIRAL_DEFAULTS.speedRpm, 12);
+    assert.equal(SPIRAL_DEFAULTS.speedRpm, 6);
     assert.equal(SPIRAL_DEFAULTS.style, "classic");
   });
 

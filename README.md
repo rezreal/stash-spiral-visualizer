@@ -131,11 +131,12 @@ Empty `keywords` turns the feature off (no subtitles are fetched).
 
 The visuals are designed not to flash:
 
-- The pulse is carried **primarily by motion** (rotation, drift, zoom), not
-  by brightness.
-- Brightness may only breathe as a **sine** of the pulse, by at most
-  `pulseBrightness` % (default 4, capped at **10 %**) - never a hard flash or
-  an on/off change. 0 removes it entirely.
+- The spiral turns **slowly and steadily**; the pulse does not move it
+  (zoom or speed wobbling at 5-10 Hz reads as vibration).
+- The pulse is a **brightness sine**, by at most `pulseBrightness` %
+  (default 8, capped at **10 %**, under the WCAG general-flash threshold of a
+  10 % luminance change) - never a hard flash or an on/off change. 0 removes
+  it entirely.
 - The audio does not drive the brightness of the placeholder visual; the
   renderers get a smoothed, normalised level.
 - With the system's **reduce motion** setting (`prefers-reduced-motion`),
