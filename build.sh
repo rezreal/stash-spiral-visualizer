@@ -27,12 +27,16 @@ import hashlib, os, time, zipfile
 ID, DIST, ROOT = os.environ["ID"], os.environ["DIST"], os.environ["ROOT"]
 
 # stash writes each zip entry verbatim under plugins/<id>/, so the zip has to be
-# flat - a wrapping directory would nest as plugins/<id>/<id>/...
+# flat - a wrapping directory would nest as plugins/<id>/<id>/... (assets/ is
+# the plugin's own subdirectory, not a wrapper)
 members = [
     (f"{ROOT}/plugin/{ID}.yml", f"{ID}.yml"),
     (f"{ROOT}/plugin/{ID}.js",  f"{ID}.js"),
     (f"{ROOT}/plugin/{ID}.css", f"{ID}.css"),
     (f"{ROOT}/README.md",       "README.md"),
+    # Butterchurn + presets, loaded lazily from <base>plugin/<id>/assets/
+    # (the yml maps ui.assets "/: assets")
+    (f"{ROOT}/plugin/assets/{ID}-butterchurn.js", f"assets/{ID}-butterchurn.js"),
 ]
 
 zpath = f"{DIST}/{ID}.zip"

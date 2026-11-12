@@ -16,5 +16,9 @@
     "@types/react": "^17.0.80",
     "esbuild": "^0.28.2",
     "typescript": "~5.9.0"
+  },
+  "dependencies": {
+    "butterchurn": "2.6.7",
+    "butterchurn-presets": "2.4.7"
   }
 }
