@@ -1,0 +1,201 @@
+// Everything the spiral shader draws is decided here, from the frame, the
+// renderer's running state and the settings; the GL code only uploads the
+// result. Pure, so the motion rules are unit-tested.
+//
+// Photosensitivity: the entrainment pulse drives MOTION (a slow sine
+// breathing of zoom and twist and a slight swell of the rotation speed), not
+// light. Brightness follows the pulse only as a sine dip whose depth is
+// capped by frame.brightnessDepth (itself <= 10 %), halved under reduced
+// motion and scaled down by calm: never a hard edge, never a square wave.
+// Audio and calm move speed and contrast only through smoothed values, so
+// nothing jumps from one frame to the next.
+
+import type { VisualFrame } from "../types.ts";
+import { MAX_COLORS, type Rgb, type SpiralSettings, type SpiralStyle } from "./settings.ts";
+
+const TAU = Math.PI * 2;
+
+/** rotation fraction left while the video is paused (a slow drift, never a freeze) */
+export const PAUSED_DRIFT = 0.1;
+/** time constant of the play/pause ease; ~95 % of the change after 1 s */
+export const PLAY_TAU_SEC = 1 / 3;
+/** time constant of the audio drive smoothing */
+export const DRIVE_TAU_SEC = 0.6;
+/** time constant of the extra calm smoothing (the core smooths too) */
+export const CALM_TAU_SEC = 1;
+/** longest step integrated at once (a background tab can hand us seconds) */
+export const MAX_DT_SEC = 0.1;
+
+/** zoom breathing amplitude (±4 %) */
+export const ZOOM_BREATH = 0.04;
+/** twist breathing amplitude (±2 %) */
+export const TWIST_BREATH = 0.02;
+/** rotation speed swell from the pulse (±6 %) */
+export const SPEED_SWELL = 0.06;
+/** extra speed at full audio drive (+30 %) */
+export const AUDIO_SPEED = 0.3;
+/** extra band contrast at full audio drive (+15 %) */
+export const AUDIO_CONTRAST = 0.15;
+/** speed at calm = 1: 40 % */
+export const CALM_SPEED_MIN = 0.4;
+/** pulse amplitude at calm = 1: half */
+export const CALM_PULSE_MIN = 0.5;
+/** contrast at calm = 1 (before audio) */
+export const CALM_CONTRAST_MIN = 0.7;
+/** speed under reduced motion: 30 % */
+export const REDUCED_MOTION_SPEED = 0.3;
+/** hard cap on the brightness modulation, whatever the frame asks */
+export const MAX_BRIGHTNESS_DEPTH = 0.1;
+
+export interface SpiralState {
+  /** accumulated rotation, radians, wrapped to [0, 2π) */
+  angle: number;
+  /** eased play factor: 1 playing, PAUSED_DRIFT paused */
+  play: number;
+  /** smoothed audio drive 0..1 */
+  drive: number;
+  /** smoothed calm 0..1 */
+  calm: number;
+  /** false until the first frame seeded the smoothed values */
+  started: boolean;
+}
+
+export function initialSpiralState(): SpiralState {
+  return { angle: 0, play: 1, drive: 0, calm: 0, started: false };
+}
+
+export interface SpiralUniforms {
+  /** rotation, radians */
+  angle: number;
+  /** >1 magnifies */
+  zoom: number;
+  twist: number;
+  arms: number;
+  /** 0 classic, 1 colour, 2 glow */
+  style: number;
+  /** band contrast around the palette mean, 1 = as set */
+  contrast: number;
+  /** multiplier in [1 - depth, 1] */
+  brightness: number;
+  /** centre bloom strength (glow style) */
+  glow: number;
+  /** MAX_COLORS rgb triples, unused slots repeat the first color */
+  colors: Float32Array;
+  colorCount: number;
+  /** palette mean: what fine bands near the centre average out to */
+  mean: Rgb;
+  /** brightest palette color, for the glow */
+  glowColor: Rgb;
+}
+
+export interface SpiralStep {
+  uniforms: SpiralUniforms;
+  state: SpiralState;
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function finiteOr(v: number, fallback: number): number {
+  return Number.isFinite(v) ? v : fallback;
+}
+
+/** exponential approach of `value` to `target` over dt with time constant tau */
+export function ease(value: number, target: number, dt: number, tau: number): number {
+  if (tau <= 0) return target;
+  return value + (target - value) * (1 - Math.exp(-dt / tau));
+}
+
+export function styleIndex(style: SpiralStyle): number {
+  return style === "classic" ? 0 : style === "colour" ? 1 : 2;
+}
+
+interface Palette {
+  colors: Float32Array;
+  mean: Rgb;
+  glowColor: Rgb;
+}
+
+const paletteCache = new WeakMap<readonly Rgb[], Palette>();
+
+/** packed palette uniforms; cached per settings color array (no per-frame allocation) */
+export function palette(colors: readonly Rgb[]): Palette {
+  let p = paletteCache.get(colors);
+  if (p) return p;
+  const packed = new Float32Array(MAX_COLORS * 3);
+  const mean = [0, 0, 0];
+  let glow: Rgb = colors[0];
+  let glowLuma = -1;
+  for (let i = 0; i < MAX_COLORS; i++) {
+    const c = colors[i < colors.length ? i : 0];
+    packed.set(c, i * 3);
+  }
+  for (const c of colors) {
+    mean[0] += c[0] / colors.length;
+    mean[1] += c[1] / colors.length;
+    mean[2] += c[2] / colors.length;
+    const luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    if (luma > glowLuma) {
+      glowLuma = luma;
+      glow = c;
+    }
+  }
+  p = { colors: packed, mean: [mean[0], mean[1], mean[2]], glowColor: glow };
+  paletteCache.set(colors, p);
+  return p;
+}
+
+/**
+ * One frame: integrates the rotation and returns the uniforms and the next
+ * state. Speed changes only change the angle's rate, so they never jump it.
+ */
+export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings: SpiralSettings): SpiralStep {
+  const dt = Math.min(Math.max(finiteOr(frame.dt, 0), 0), MAX_DT_SEC);
+  const calmTarget = clamp01(finiteOr(frame.calm, 0));
+  const driveTarget = clamp01(0.6 * finiteOr(frame.level, 0) + 0.4 * finiteOr(frame.bass, 0));
+  const playTarget = frame.playing ? 1 : PAUSED_DRIFT;
+
+  const calm = state.started ? ease(state.calm, calmTarget, dt, CALM_TAU_SEC) : calmTarget;
+  const drive = state.started ? ease(state.drive, driveTarget, dt, DRIVE_TAU_SEC) : driveTarget;
+  const play = state.started ? ease(state.play, playTarget, dt, PLAY_TAU_SEC) : playTarget;
+  const reduced = frame.reducedMotion;
+
+  // the pulse: a sine of the session phase, nothing sharper
+  const wave = Math.sin(TAU * finiteOr(frame.pulsePhase, 0));
+  const pulseAmp = 1 - (1 - CALM_PULSE_MIN) * calm;
+
+  const speed =
+    (1 - (1 - CALM_SPEED_MIN) * calm) *
+    (reduced ? REDUCED_MOTION_SPEED : 1) *
+    play *
+    (1 + AUDIO_SPEED * drive) *
+    (1 + SPEED_SWELL * pulseAmp * wave * (reduced ? 0.5 : 1));
+  const omega = (settings.speedRpm * TAU) / 60;
+  let angle = (state.angle + omega * speed * dt) % TAU;
+  if (angle < 0) angle += TAU;
+
+  const breath = reduced ? 0 : pulseAmp * wave;
+  const depth =
+    Math.min(Math.max(finiteOr(frame.brightnessDepth, 0), 0), MAX_BRIGHTNESS_DEPTH) * (reduced ? 0.5 : 1) * pulseAmp;
+
+  const pal = palette(settings.colors);
+  return {
+    uniforms: {
+      angle,
+      zoom: 1 + ZOOM_BREATH * breath,
+      twist: settings.twist * (1 + TWIST_BREATH * breath),
+      arms: settings.arms,
+      style: styleIndex(settings.style),
+      contrast: (1 + AUDIO_CONTRAST * drive) * (1 - (1 - CALM_CONTRAST_MIN) * calm),
+      // a dip from 1 down to 1 - depth: full-white bands never clip
+      brightness: 1 - (depth * (1 - wave)) / 2,
+      glow: (0.3 + 0.15 * drive) * (1 - 0.3 * calm),
+      colors: pal.colors,
+      colorCount: Math.min(settings.colors.length, MAX_COLORS),
+      mean: pal.mean,
+      glowColor: pal.glowColor,
+    },
+    state: { angle, play, drive, calm, started: true },
+  };
+}

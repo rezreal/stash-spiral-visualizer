@@ -87,8 +87,8 @@ describe("mountFirst", () => {
 });
 
 describe("placeholder renderer", () => {
-  it("is the temporary factory list", () => {
-    assert.deepEqual(FACTORIES, [placeholderFactory]);
+  it("is the last-resort fallback in the factory list", () => {
+    assert.equal(FACTORIES.at(-1), placeholderFactory);
     assert.equal(placeholderFactory.id, "rings");
   });
 

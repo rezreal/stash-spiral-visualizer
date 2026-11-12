@@ -1,5 +1,5 @@
 node_modules/
 dist/
 plugin/spiralviz.js
-plugin/spiralviz-butterchurn.js
+plugin/assets/spiralviz-butterchurn.js
 .claude/

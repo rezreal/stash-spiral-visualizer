@@ -6,7 +6,7 @@ description: >-
   audio, with your own keywords from the subtitles fading in once they have
   been spoken. No hard flashes.
 version: 0.1.0
-url: https://github.com/stashapp/stash
+url: https://github.com/rezreal/stash-spiral-visualizer
 
 ui:
   javascript:
