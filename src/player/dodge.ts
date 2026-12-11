@@ -1,6 +1,7 @@
-// Keeps the player control out from under other page overlays - stash's own
-// toasts ("error connecting handy" and the like) sit fixed near the top of
-// the page and would cover it. Neither covers the other: the control moves
+// Keeps the player control out from under other page overlays: stash's
+// toasts, and its interactive (Handy) status - "Handy not connected" and the
+// like - which stash draws in the player's top-left corner, right where the
+// control sits. Neither covers the other: the control moves
 // down below the overlay, the toast stays as it is.
 
 export interface Box {
@@ -11,7 +12,8 @@ export interface Box {
 }
 
 /** what other overlays the control steps aside for */
-export const OBSTACLE_SELECTOR = ".toast-container .toast, .toast.show, [role='alert'].toast";
+export const OBSTACLE_SELECTOR =
+  ".toast-container .toast, .toast.show, [role='alert'].toast, .scene-interactive-status";
 
 function overlaps(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

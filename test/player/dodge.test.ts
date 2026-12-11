@@ -24,3 +24,10 @@ describe("dodging overlays", () => {
     assert.equal(dodgeOffset(box(10, 10, 200, 30), [box(0, 0, 400, 500)], 8, 120), 120);
   });
 });
+
+describe("what the control dodges", () => {
+  it("includes stash's interactive (Handy) status", async () => {
+    const { OBSTACLE_SELECTOR } = await import("../../src/player/dodge.ts");
+    assert.ok(OBSTACLE_SELECTOR.includes(".scene-interactive-status"));
+  });
+});

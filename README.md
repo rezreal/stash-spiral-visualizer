@@ -65,8 +65,9 @@ player (it stays while hovered or focused):
   browser (immersive VR supported) or when the `stereo` setting is set; see
   [3D in a VR headset](#3d-in-a-vr-headset).
 
-The control steps down out of the way when one of stash's notices (e.g. a
-toy connection error) would cover it.
+The control steps down out of the way when one of stash's notices would
+cover it: its toasts, and the interactive (Handy) status it draws in the
+player's top-left corner ("Handy not connected" and the like).
 - The **phase and rate**, e.g. `Trance · 5.6 Hz`.
 
 ## Spiral models
