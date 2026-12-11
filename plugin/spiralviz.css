@@ -170,3 +170,12 @@
   pointer-events: auto;
   width: 100%;
 }
+
+/* stash's interactive (Handy) status sits in the player's top-left corner,
+   where the control is: start below it while it shows. The script
+   (src/player/dodge.ts) measures and moves the control too; this rule holds
+   even where that can't run or measure (and the two don't add up: the
+   script only moves what still overlaps) */
+.VideoPlayer:has(> .scene-interactive-status) .spiralviz-control {
+  top: 3rem;
+}
