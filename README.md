@@ -339,7 +339,8 @@ non-numeric calm are ignored.
 window.addEventListener("spiralviz:status", (e) => {
   const s = e.detail;
   // { active: boolean, sceneId: string | null,
-  //   pulseHz: number | null (rounded to 0.1), renderer: "spiral" | ... | null }
+  //   pulseHz: number | null (rounded to 0.1), renderer: "spiral" | ... | null,
+  //   vr: boolean (the VR player video is showing) }
 });
 ```
 
@@ -349,9 +350,20 @@ second (the latest value is always delivered).
 **API** - `window.stashSpiralViz`:
 
 ```js
-window.stashSpiralViz.version   // 1
+window.stashSpiralViz.version   // 2 (1 before 0.4.0: no startVr)
 window.stashSpiralViz.status()  // the status object above
+window.stashSpiralViz.startVr({ stereo: "sbs" })  // true when the VR player started
+window.stashSpiralViz.stopVr()
 ```
+
+`startVr(opts?)` opens the [VR player](#3d-in-a-vr-headset) as if its button
+had been clicked: the visuals as a fullscreen video for the headset's own
+3D modes. `stereo` (`"off"`, `"sbs"`, `"sbs180"`, optional) also sets the
+control's 2D/3D button. Call it inside a user gesture (a click), since it
+requests fullscreen. It returns `false` when no visuals are showing
+(`status().active` is false), the browser can't stream a canvas or the
+fullscreen request is refused right away; fall back to your own fullscreen
+then. stash-webxr's **Play in VR** uses it for audio-only scenes.
 
 ## Renderers
 

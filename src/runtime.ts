@@ -5,7 +5,7 @@
 // until the page is reloaded.
 import { createAudioRouter, type AudioRouter } from "./audio/tap.ts";
 import type { StereoMode } from "./render/stereo.ts";
-import { createCalmCombiner, createStatusBroadcaster, type CalmCombiner, type StatusBroadcaster } from "./hook.ts";
+import { createCalmCombiner, createStatusBroadcaster, createVrControl, type CalmCombiner, type StatusBroadcaster, type VrControl } from "./hook.ts";
 
 export interface ViewChoices {
   /** the viewer turned the visuals off for this page view */
@@ -20,6 +20,8 @@ export interface Runtime {
   audio: AudioRouter;
   calm: CalmCombiner;
   status: StatusBroadcaster;
+  /** startVr from other plugins, routed to the overlay showing */
+  vr: VrControl;
   choices: ViewChoices;
 }
 
@@ -31,6 +33,7 @@ export function getRuntime(): Runtime {
     audio: createAudioRouter(),
     calm: createCalmCombiner(),
     status: createStatusBroadcaster(window),
+    vr: createVrControl(),
     choices: { off: false },
   };
   return runtime;

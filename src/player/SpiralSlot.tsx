@@ -149,7 +149,20 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
       },
     });
     engineRef.current = engine;
+    // window.stashSpiralViz.startVr from other plugins (stash-webxr's Play in VR)
+    const unregisterVr = rt.vr.register({
+      start: (opts) => {
+        if (opts.stereo) {
+          rt.choices.stereo = opts.stereo;
+          setStereo(opts.stereo);
+          engine.setStereo(opts.stereo); // now: the stream's size follows the layout
+        }
+        return engine.startVr();
+      },
+      stop: () => engine.stopVr(),
+    });
     return () => {
+      unregisterVr();
       engine.dispose();
       engineRef.current = undefined;
     };

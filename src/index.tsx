@@ -4,5 +4,5 @@ import { registerScenePlayerPatch } from "./player/patch.tsx";
 import { getRuntime } from "./runtime.ts";
 
 const rt = getRuntime();
-installHook(window, { calm: rt.calm, status: rt.status });
+installHook(window, { calm: rt.calm, status: rt.status, vr: rt.vr });
 registerScenePlayerPatch();

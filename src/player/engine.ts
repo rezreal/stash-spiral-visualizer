@@ -398,6 +398,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       sceneId: active ? (cfg?.sceneId ?? null) : null,
       pulseHz: active ? pulseHz : null,
       renderer: active ? (mounted?.factory.id ?? null) : null,
+      vr: active && vr !== undefined,
     });
   }
 
@@ -457,6 +458,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
             vr = undefined;
             applySize();
             deps.onVr?.(false);
+            pushStatus(null);
           },
           onPlay: () => void handle.video()?.play().catch(() => undefined),
           onPause: () => handle.video()?.pause(),
@@ -468,6 +470,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       }
       applySize();
       deps.onVr?.(true);
+      pushStatus(null);
       schedule();
       return true;
     },

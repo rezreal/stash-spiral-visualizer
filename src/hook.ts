@@ -6,7 +6,9 @@
 // - window "spiralviz:status" CustomEvent { active, sceneId, pulseHz,
 //   renderer } whenever it changes; changes of pulseHz alone (rounded to
 //   0.1 Hz) at most once per second
-// - window.stashSpiralViz = { version: 1, status() }
+// - window.stashSpiralViz = { version: 2, status(), startVr(opts?), stopVr() }
+//   (startVr since version 2: plays the visuals as a fullscreen video for a
+//   headset player; call it from a user gesture, see README "VR player")
 import { createListeners, defaultNow, GLOBAL_TIMERS, type Timers } from "./util/timers.ts";
 
 export const CALM_EVENT = "spiralviz:calm";
@@ -88,12 +90,64 @@ export interface SpiralStatus {
   pulseHz: number | null;
   /** id of the renderer drawing, null while inactive */
   renderer: string | null;
+  /** the VR player video is showing (startVr) */
+  vr: boolean;
 }
 
-export const INACTIVE_STATUS: SpiralStatus = { active: false, sceneId: null, pulseHz: null, renderer: null };
+export const INACTIVE_STATUS: SpiralStatus = { active: false, sceneId: null, pulseHz: null, renderer: null, vr: false };
 
 function samePulseAside(a: SpiralStatus, b: SpiralStatus): boolean {
-  return a.active === b.active && a.sceneId === b.sceneId && a.renderer === b.renderer;
+  return a.active === b.active && a.sceneId === b.sceneId && a.renderer === b.renderer && a.vr === b.vr;
+}
+
+export type VrStereo = "off" | "sbs" | "sbs180";
+
+export interface VrStartOptions {
+  /** the stereo layout to stream (also sets the control's 2D/3D button); default: as it is */
+  stereo?: VrStereo;
+}
+
+/** what the visible overlay offers (one at a time; the latest registered wins) */
+export interface VrTarget {
+  start(opts: VrStartOptions): boolean;
+  stop(): void;
+}
+
+/** routes window.stashSpiralViz.startVr to the overlay that is showing */
+export interface VrControl {
+  /** returns an unregister */
+  register(target: VrTarget): () => void;
+  start(opts?: VrStartOptions): boolean;
+  stop(): void;
+}
+
+const STEREO_VALUES: readonly VrStereo[] = ["off", "sbs", "sbs180"];
+
+export function createVrControl(): VrControl {
+  const targets: VrTarget[] = [];
+  return {
+    register(t) {
+      targets.push(t);
+      return () => {
+        const i = targets.indexOf(t);
+        if (i >= 0) targets.splice(i, 1);
+      };
+    },
+    start(opts) {
+      const t = targets[targets.length - 1];
+      if (!t) return false;
+      const stereo = opts && STEREO_VALUES.includes(opts.stereo as VrStereo) ? opts.stereo : undefined;
+      try {
+        return t.start(stereo ? { stereo } : {}) === true;
+      } catch (err) {
+        console.warn("[spiralviz] startVr failed", err);
+        return false;
+      }
+    },
+    stop() {
+      for (const t of targets) t.stop();
+    },
+  };
 }
 
 export interface StatusBroadcaster {
@@ -151,17 +205,29 @@ export function createStatusBroadcaster(
 }
 
 export interface StashSpiralVizApi {
-  version: 1;
+  version: 2;
   status(): SpiralStatus;
+  /**
+   * Plays the visuals as a fullscreen video for the headset's own player
+   * (call it inside a user gesture: it requests fullscreen). False when no
+   * visuals are showing (status().active) or the browser can't.
+   */
+  startVr(opts?: VrStartOptions): boolean;
+  stopVr(): void;
 }
 
 /** installs the calm listener and window.stashSpiralViz; returns an uninstall */
 export function installHook(
   win: DispatchTarget & { stashSpiralViz?: StashSpiralVizApi },
-  deps: { calm: CalmCombiner; status: StatusBroadcaster },
+  deps: { calm: CalmCombiner; status: StatusBroadcaster; vr?: VrControl },
 ): () => void {
   const stopCalm = listenCalmEvents(win, deps.calm);
-  const api: StashSpiralVizApi = { version: 1, status: () => ({ ...deps.status.current() }) };
+  const api: StashSpiralVizApi = {
+    version: 2,
+    status: () => ({ ...deps.status.current() }),
+    startVr: (opts) => deps.vr?.start(opts) ?? false,
+    stopVr: () => deps.vr?.stop(),
+  };
   win.stashSpiralViz = api;
   return () => {
     stopCalm();

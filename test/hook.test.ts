@@ -51,7 +51,7 @@ function statusEvents(win: EventTarget): SpiralStatus[] {
 }
 
 describe("status broadcaster", () => {
-  const on = (pulseHz: number, renderer = "spiral"): SpiralStatus => ({ active: true, sceneId: "1", pulseHz, renderer });
+  const on = (pulseHz: number, renderer = "spiral"): SpiralStatus => ({ active: true, sceneId: "1", pulseHz, renderer, vr: false });
 
   it("dispatches changes; pulse-only changes at most once a second (latest delivered)", () => {
     const win = new FakeWindow();
@@ -70,9 +70,9 @@ describe("status broadcaster", () => {
     assert.deepEqual(seen.at(-1), on(5.8));
     b.push(on(5.8, "butterchurn"));
     assert.equal(seen.length, 3, "a renderer change goes out at once");
-    b.push({ active: false, sceneId: null, pulseHz: null, renderer: null });
+    b.push({ active: false, sceneId: null, pulseHz: null, renderer: null , vr: false });
     assert.equal(seen.at(-1)!.active, false);
-    assert.deepEqual(b.current(), { active: false, sceneId: null, pulseHz: null, renderer: null });
+    assert.deepEqual(b.current(), { active: false, sceneId: null, pulseHz: null, renderer: null , vr: false });
   });
 });
 
@@ -88,12 +88,46 @@ describe("installHook", () => {
     win.dispatchEvent(new CustomEvent(CALM_EVENT, { detail: { source: "skilltree", calm: null } }));
     assert.equal(calm.calm(), 0);
     win.dispatchEvent(new CustomEvent(CALM_EVENT, { detail: "junk" }));
-    assert.equal(win.stashSpiralViz?.version, 1);
-    status.push({ active: true, sceneId: "3", pulseHz: 5.55, renderer: "spiral" });
-    assert.deepEqual(win.stashSpiralViz?.status(), { active: true, sceneId: "3", pulseHz: 5.6, renderer: "spiral" });
+    assert.equal(win.stashSpiralViz?.version, 2);
+    status.push({ active: true, sceneId: "3", pulseHz: 5.55, renderer: "spiral" , vr: false });
+    assert.deepEqual(win.stashSpiralViz?.status(), { active: true, sceneId: "3", pulseHz: 5.6, renderer: "spiral" , vr: false });
     uninstall();
     assert.equal(win.stashSpiralViz, undefined);
     win.dispatchEvent(new CustomEvent(CALM_EVENT, { detail: { source: "a", calm: 1 } }));
     assert.equal(calm.calm(), 0);
+  });
+});
+
+describe("startVr routing", () => {
+  it("goes to the latest registered overlay, passes only known layouts, false without one", async () => {
+    const { createVrControl } = await import("../src/hook.ts");
+    const vr = createVrControl();
+    assert.equal(vr.start(), false);
+    const got: unknown[] = [];
+    const un1 = vr.register({ start: (o) => (got.push(["a", o]), true), stop: () => got.push("stop a") });
+    vr.register({ start: (o) => (got.push(["b", o]), false), stop: () => got.push("stop b") });
+    assert.equal(vr.start({ stereo: "sbs180" }), false);
+    assert.deepEqual(got.pop(), ["b", { stereo: "sbs180" }]);
+    vr.stop();
+    assert.deepEqual(got.splice(0), ["stop a", "stop b"]);
+    un1();
+    assert.equal(vr.start({ stereo: "bogus" as never }), false);
+    assert.deepEqual(got.pop(), ["b", {}]);
+    const broken = createVrControl();
+    broken.register({ start: () => { throw new Error("x"); }, stop: () => undefined });
+    assert.equal(broken.start(), false);
+  });
+
+  it("is exposed as window.stashSpiralViz.startVr (version 2)", async () => {
+    const { createVrControl, installHook, createCalmCombiner, createStatusBroadcaster } = await import("../src/hook.ts");
+    const win = new EventTarget() as EventTarget & { stashSpiralViz?: import("../src/hook.ts").StashSpiralVizApi };
+    const vr = createVrControl();
+    let started = 0;
+    vr.register({ start: () => (started++, true), stop: () => undefined });
+    const un = installHook(win, { calm: createCalmCombiner(), status: createStatusBroadcaster(win), vr });
+    assert.equal(win.stashSpiralViz?.version, 2);
+    assert.equal(win.stashSpiralViz?.startVr({ stereo: "sbs" }), true);
+    assert.equal(started, 1);
+    un();
   });
 });
