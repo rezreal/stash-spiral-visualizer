@@ -108,13 +108,17 @@ vec3 paletteSmooth(float t) {
 // extra filter width toward the edges (uFocus): the same box filter that
 // anti-aliases the bands softens them, so the periphery blurs, the centre stays sharp
 float gBlur;
+// the finest pattern this pixel saw (its footprint before the edge blur):
+// above ~1 the pattern is finer than a pixel, see the vanishing point in main
+float gFine;
+float fine(float w) { gFine = max(gFine, w); return w + gBlur; }
 #ifdef HAVE_DERIV
-float footprint(float a, float b) { return max(min(fwidth(a), fwidth(b)), 1e-4) + gBlur; }
-float footprint1(float a) { return max(fwidth(a), 1e-4) + gBlur; }
+float footprint(float a, float b) { return fine(max(min(fwidth(a), fwidth(b)), 1e-4)); }
+float footprint1(float a) { return fine(max(fwidth(a), 1e-4)); }
 #else
 float gFallbackW;
-float footprint(float a, float b) { return gFallbackW + gBlur; }
-float footprint1(float a) { return gFallbackW + gBlur; }
+float footprint(float a, float b) { return fine(gFallbackW); }
+float footprint1(float a) { return fine(gFallbackW); }
 #endif
 
 // classic / colour / glow shading of band coordinate x with footprint w
@@ -488,6 +492,7 @@ void main() {
   gFallbackW = 2.5 / (max(rView, 0.03) * uViewport.w);
 #endif
   gBlur = uFocus * 0.6 * smoothstep(0.3, 1.7, rView);
+  gFine = 0.0;
   vec3 col = shade(ro, rd, rView);
   // the well: the centre sinks into darkness, the eye falls toward it
   col *= 1.0 - 0.6 * uWell * (1.0 - smoothstep(0.0, 0.5, rView));
@@ -496,13 +501,12 @@ void main() {
   col *= 1.0 - 0.5 * smoothstep(0.6, 2.0, rView);
   // 180 degree view: a calm, dark surround beyond ~70 degrees and behind
   if (uProjection > 0.5) col *= smoothstep(0.0, 0.4, rd.z);
-  // the vanishing point: bands finer than a pixel would average to a flat grey
-  // disc (in 180° you look straight into it, a big grey patch); let it fall
-  // away into a dark hole instead
-  // (after the glow and the contrast, which would lift it back to the mean)
-  float hole = uProjection > 0.5 ? 0.4 : 0.12;
-  float core = smoothstep(0.0, hole, rView);
-  col *= 0.04 + 0.96 * core * core;
+  // the vanishing point: where the pattern gets finer than a pixel it would
+  // average to a flat grey disc (in 180° you look straight into it, a big
+  // grey patch); there - and only there, so the eye sees as deep as the
+  // resolution allows - it falls away into darkness instead. After the glow
+  // and the contrast, which would lift it back to the mean.
+  col *= 1.0 - 0.96 * smoothstep(0.7, 1.6, gFine);
   col *= uBrightness;
   // crossfade: the new model opens from the centre outward, as if falling through the old one
   float alpha = 1.0;
