@@ -496,6 +496,13 @@ void main() {
   col *= 1.0 - 0.5 * smoothstep(0.6, 2.0, rView);
   // 180 degree view: a calm, dark surround beyond ~70 degrees and behind
   if (uProjection > 0.5) col *= smoothstep(0.0, 0.4, rd.z);
+  // the vanishing point: bands finer than a pixel would average to a flat grey
+  // disc (in 180° you look straight into it, a big grey patch); let it fall
+  // away into a dark hole instead
+  // (after the glow and the contrast, which would lift it back to the mean)
+  float hole = uProjection > 0.5 ? 0.4 : 0.12;
+  float core = smoothstep(0.0, hole, rView);
+  col *= 0.04 + 0.96 * core * core;
   col *= uBrightness;
   // crossfade: the new model opens from the centre outward, as if falling through the old one
   float alpha = 1.0;
