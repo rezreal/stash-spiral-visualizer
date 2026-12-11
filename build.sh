@@ -22,7 +22,7 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 
 ID="$ID" NAME="$NAME" DESC="$DESC" VERSION="$VERSION" ROOT="$ROOT" DIST="$DIST" python3 <<'PY'
-import hashlib, os, time, zipfile
+import hashlib, json, os, time, zipfile
 
 ID, DIST, ROOT = os.environ["ID"], os.environ["DIST"], os.environ["ROOT"]
 
@@ -63,7 +63,7 @@ with open(f"{DIST}/index.yml", "w") as f:
         f"  path: {ID}.zip\n"
         f"  sha256: {sha}\n"
         f"  metadata:\n"
-        f"    description: {os.environ['DESC']}\n"
+        f"    description: {json.dumps(os.environ['DESC'], ensure_ascii=False)}\n"
     )
 
 print(f"built {zpath}  ({os.environ['VERSION']}, sha256 {sha[:12]}...)")
