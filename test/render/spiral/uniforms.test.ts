@@ -9,13 +9,16 @@ import {
   PAUSED_DRIFT,
   REDUCED_MOTION_SPEED,
   spiralUniforms,
+  STEREO_MOTION,
+  TRAVEL_WRAP,
   type SpiralState,
 } from "../../../src/render/spiral/uniforms.ts";
 import type { VisualFrame } from "../../../src/render/types.ts";
 import { frame } from "../frame.ts";
 
 const TAU = Math.PI * 2;
-const S: SpiralSettings = { ...SPIRAL_DEFAULTS, speedRpm: 12 };
+// "pull" keeps the uniform angle counting up, as the state does
+const S: SpiralSettings = { ...SPIRAL_DEFAULTS, speedRpm: 12, flow: "pull" };
 
 /** runs frames and returns the last step */
 function run(frames: VisualFrame[], settings = S, state: SpiralState = initialSpiralState()) {
@@ -175,6 +178,10 @@ describe("spiralUniforms contrast and palette", () => {
     const s: SpiralSettings = {
       arms: 5,
       twist: 9,
+      sides: 5,
+      flow: "pull",
+      well: 0.5,
+      focus: 0.2,
       speedRpm: 12,
       style: "glow",
       colors: [
@@ -198,5 +205,40 @@ describe("spiralUniforms contrast and palette", () => {
 
   it("caches the packed palette per color array", () => {
     assert.equal(palette(S.colors), palette(S.colors));
+  });
+});
+
+describe("spiralUniforms travel, flow and stereo comfort", () => {
+  const settle = (over: Partial<VisualFrame>, s: SpiralSettings) => run(Array.from({ length: 600 }, () => frame(over)), s);
+
+  it("travels one unit per rotation", () => {
+    const fall = { ...S, flow: "fall" as const };
+    const a = settle({}, fall);
+    const b = spiralUniforms(frame({ dt: 0.05 }), a.state, fall);
+    assert.ok(Math.abs(b.uniforms.travel - a.uniforms.travel - (12 / 60) * 0.05) < 1e-9);
+  });
+
+  it("fall mirrors the angle and keeps travel positive; pull the reverse", () => {
+    const fall = { ...S, flow: "fall" as const };
+    const a = spiralUniforms(frame({ dt: 0.05 }), initialSpiralState(), fall).uniforms;
+    const b = spiralUniforms(frame({ dt: 0.05 }), initialSpiralState(), S).uniforms;
+    assert.ok(Math.abs(a.angle - (TAU - b.angle)) < 1e-12);
+    assert.ok(a.travel > 0 && b.travel < 0);
+    assert.equal(spiralUniforms(frame({ dt: 0 }), initialSpiralState(), fall).uniforms.angle, 0);
+  });
+
+  it("slows all motion in stereo", () => {
+    const view = { mode: "sbs" as const, squeeze: "half" as const, depth: 1 };
+    assert.ok(Math.abs(rate({ view }) / rate({}) - STEREO_MOTION) < 1e-6);
+    assert.ok(Math.abs(rate({ view: { ...view, mode: "off" } }) / rate({}) - 1) < 1e-6);
+  });
+
+  it("wraps travel and passes well and focus through, clamped", () => {
+    const st = { ...initialSpiralState(), travel: TRAVEL_WRAP - 1e-6, started: true };
+    const u = spiralUniforms(frame({ dt: 0.1 }), st, S).uniforms;
+    assert.ok(Math.abs(u.travel) < 1, `travel ${u.travel}`);
+    const w = spiralUniforms(frame(), initialSpiralState(), { ...S, well: 3, focus: -1 }).uniforms;
+    assert.equal(w.well, 1);
+    assert.equal(w.focus, 0);
   });
 });

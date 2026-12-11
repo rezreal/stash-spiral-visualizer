@@ -11,6 +11,12 @@
 //   runs (see audio/tap.ts). When a tap becomes available after a renderer
 //   was mounted without one, the renderer is remounted with it.
 // - A renderer that throws while rendering is replaced by the next one.
+// - Visuals are picked by key ("spiral/tunnel", "butterchurn"); switching
+//   between variants of the mounted renderer (spiral models) is handed to the
+//   renderer (it crossfades), anything else remounts.
+// - Stereo: the setting, overridden by the control. Only renderers whose
+//   factory says `stereo` get the layout in their frames; the keyword layer
+//   follows whatever the mounted renderer draws.
 import type { AudioRouter, MediaTap } from "../audio/tap.ts";
 import { createMediaTap } from "../audio/tap.ts";
 import { ZERO_BANDS, type Bands } from "../audio/bands.ts";
@@ -18,10 +24,12 @@ import type { CalmCombiner, SpiralStatus } from "../hook.ts";
 import { createKeywordCrossing, createKeywordQueue, type KeywordCrossing, type KeywordEvent, type KeywordQueue } from "../keywords/schedule.ts";
 import { createPlayheadClock } from "../pulse/clock.ts";
 import { buildCurve, ease, formatReadout, type PulseCurve } from "../pulse/curve.ts";
-import { mountFirst, rendererOrder, safeDispose, type MountResult } from "../render/host.ts";
+import { mountFirst, rendererOrder, resolveVisual, safeDispose, visualKey, type MountResult } from "../render/host.ts";
+import { keywordPlacements, monoKeywordPx, type StereoMode, type StereoSettings } from "../render/stereo.ts";
 import type { AudioTap, RendererFactory, VisualFrame } from "../render/types.ts";
 import type { StashMarker } from "../scene.ts";
 import { brightnessDepth, type Settings } from "../settings.ts";
+import { createKeywordLayer } from "./keywordLayer.ts";
 import type { VideoHandle } from "./videoHandle.ts";
 
 export const MAX_DPR = 2;
@@ -47,15 +55,18 @@ export interface EngineDeps {
   audio: AudioRouter;
   calm: CalmCombiner;
   onReadout(text: string): void;
-  onRenderer(factory: RendererFactory | undefined): void;
+  /** the visual drawing now (its key, see render/host.ts visualEntries), undefined while none is */
+  onVisual(key: string | undefined): void;
   onStatus(s: SpiralStatus): void;
 }
 
 export interface VisualEngine {
   setConfig(cfg: EngineConfig): void;
   setKeywords(events: readonly KeywordEvent[]): void;
-  /** the renderer to use; undefined = the setting */
-  setRenderer(id: string | undefined): void;
+  /** the visual to use ("spiral/tunnel", "butterchurn"); undefined = the setting */
+  setRenderer(key: string | undefined): void;
+  /** stereo layout; undefined = the setting */
+  setStereo(mode: StereoMode | undefined): void;
   setEnabled(on: boolean): void;
   dispose(): void;
 }
@@ -65,6 +76,10 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   let cfg: EngineConfig | undefined;
   let enabled = false;
   let wantedRenderer: string | undefined;
+  let wantedStereo: StereoMode | undefined;
+  /** the variant the mounted renderer shows */
+  let mountedVariant: string | undefined;
+  const kw = createKeywordLayer(keywordEl);
   let disposed = false;
 
   let mounted: MountResult<HTMLCanvasElement> | undefined;
@@ -159,7 +174,26 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     mounted.canvas.remove();
     mounted = undefined;
     mountedWith = undefined;
-    deps.onRenderer(undefined);
+    mountedVariant = undefined;
+    deps.onVisual(undefined);
+  }
+
+  function stereoSettings(): StereoSettings | undefined {
+    if (!cfg || !mounted?.factory.stereo) return undefined;
+    const s = cfg.settings.stereo;
+    const mode = wantedStereo ?? s.mode;
+    return mode === "off" ? undefined : { ...s, mode };
+  }
+
+  function wanted(): { factoryId: string | undefined; variant: string | undefined } {
+    const r = resolveVisual(deps.factories, wantedRenderer ?? cfg?.settings.visual);
+    return { factoryId: r?.factoryId ?? wantedRenderer ?? cfg?.settings.visual, variant: r?.variant };
+  }
+
+  function reportVisual(): void {
+    if (!mounted || !cfg) return deps.onVisual(undefined);
+    const f = mounted.factory;
+    deps.onVisual(visualKey(f.id, f.variants ? (mountedVariant ?? f.initialVariant?.(cfg.raw) ?? f.variants[0]?.id) : undefined));
   }
 
   function applySize(): void {
@@ -170,17 +204,19 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
         console.warn("[spiralviz] renderer resize failed", err);
       }
     }
-    const px = Math.max(18, Math.min(160, Math.min(size.w, size.h) * 0.11));
-    keywordEl.style.fontSize = `${Math.round(px)}px`;
+    const stereo = stereoSettings();
+    kw.layout(stereo ? keywordPlacements(stereo, size.w, size.h) : undefined, monoKeywordPx(size.w, size.h));
   }
 
   function remount(): void {
     unmount();
     if (!enabled || !cfg || disposed) return;
     const gen = mountGen;
-    const order = rendererOrder(deps.factories, wantedRenderer ?? cfg.settings.visual).filter((f) => !failed.has(f.id));
+    const want = wanted();
+    const order = rendererOrder(deps.factories, want.factoryId).filter((f) => !failed.has(f.id));
     const withTap = tap;
     void mountFirst<HTMLCanvasElement>(order, cfg.raw, {
+      variantFor: (f) => (f.id === want.factoryId ? want.variant : undefined),
       createCanvas: () => {
         const c = document.createElement("canvas");
         c.className = "spiralviz-canvas";
@@ -209,10 +245,11 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       }
       mounted = m;
       mountedWith = withTap;
+      mountedVariant = m.variant;
       mountedAt = performance.now();
       lastFrameAt = undefined;
       applySize();
-      deps.onRenderer(m.factory);
+      reportVisual();
       // the tap arrived while this mount was pending
       if (tap && mountedWith !== tap) remount();
       else schedule();
@@ -296,6 +333,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
         calm: deps.calm.calm(),
         reducedMotion: reduced,
         brightnessDepth: brightnessDepth(cfg.settings),
+        view: stereoSettings(),
       };
       try {
         mounted.renderer.render(f);
@@ -309,14 +347,8 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     // keywords: crossed while playing -> queued at the wall time they were due
     for (const k of crossing.update(pos, playing)) queue.push(k.text, now - (k.lateSec / rate) * 1000);
     const view = queue.tick(now);
-    if (view) {
-      if (keywordEl.textContent !== view.text) keywordEl.textContent = view.text;
-      keywordEl.style.opacity = view.opacity.toFixed(3);
-      keywordEl.style.transform = reduced ? "" : `scale(${(0.94 + 0.06 * ease(view.enter)).toFixed(4)})`;
-    } else if (keywordEl.style.opacity !== "0") {
-      keywordEl.style.opacity = "0";
-      keywordEl.textContent = "";
-    }
+    if (view) kw.show(view.text, view.opacity, reduced ? 1 : 0.94 + 0.06 * ease(view.enter));
+    else kw.hide();
 
     if (now - lastReadoutAt >= READOUT_MS) {
       lastReadoutAt = now;
@@ -326,6 +358,12 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
         deps.onReadout(text);
       }
       pushStatus(pulseHz);
+      // a renderer that moves on by itself (cycling spiral): keep the control's label current
+      const v = mounted?.renderer.variant?.();
+      if (v !== undefined && v !== mountedVariant) {
+        mountedVariant = v;
+        reportVisual();
+      }
     }
     schedule();
   }
@@ -342,8 +380,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
 
   function resetKeywordView(): void {
     queue.clear();
-    keywordEl.style.opacity = "0";
-    keywordEl.textContent = "";
+    kw.hide();
   }
 
   return {
@@ -368,11 +405,28 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       crossing = createKeywordCrossing(events);
       resetKeywordView();
     },
-    setRenderer(id) {
-      if (id === wantedRenderer) return;
-      wantedRenderer = id;
+    setRenderer(key) {
+      if (key === wantedRenderer) return;
+      wantedRenderer = key;
       failed.clear();
-      if (enabled) remount();
+      if (!enabled) return;
+      const want = wanted();
+      if (mounted && mounted.factory.id === want.factoryId && want.variant !== undefined && mounted.renderer.setVariant) {
+        try {
+          mounted.renderer.setVariant(want.variant);
+          mountedVariant = want.variant;
+          reportVisual();
+          return;
+        } catch (err) {
+          console.warn("[spiralviz] switching the visual failed", err);
+        }
+      }
+      remount();
+    },
+    setStereo(mode) {
+      if (mode === wantedStereo) return;
+      wantedStereo = mode;
+      applySize();
     },
     setEnabled(on) {
       if (on === enabled) return;

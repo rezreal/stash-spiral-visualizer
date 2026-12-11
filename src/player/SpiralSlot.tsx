@@ -4,8 +4,8 @@
 // control - and runs the visual engine. stash keeps ScenePlayer (and so this
 // slot) mounted across scene changes; everything follows props.scene.
 import { FACTORIES } from "../render/factories.ts";
-import { nextFactoryId } from "../render/host.ts";
-import type { RendererFactory } from "../render/types.ts";
+import { nextVisualEntry, visualEntries } from "../render/host.ts";
+import { nextStereoMode, stereoLabel, type StereoMode } from "../render/stereo.ts";
 import { keywordEvents } from "../keywords/schedule.ts";
 import { captionUrl, loadCaptions } from "../keywords/load.ts";
 import { getRuntime } from "../runtime.ts";
@@ -25,6 +25,24 @@ export function SpiralSlot(props: { scene?: StashScene }) {
   const settings = React.useMemo(() => parseSettings(raw), [rawKey]);
   if (!shouldShow(settings.showFor, props.scene)) return null;
   return <SpiralOverlay scene={props.scene!} settings={settings} raw={raw} rawKey={rawKey} />;
+}
+
+/** navigator.xr says immersive VR is supported (a headset browser); false until known */
+function useImmersiveVrSupport(): boolean {
+  const [ok, setOk] = React.useState(false);
+  React.useEffect(() => {
+    const xr = (navigator as Navigator & { xr?: { isSessionSupported?(mode: string): Promise<boolean> } }).xr;
+    if (!xr?.isSessionSupported) return;
+    let alive = true;
+    xr.isSessionSupported("immersive-vr").then(
+      (v) => alive && setOk(v === true),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return ok;
 }
 
 function useControlVisibility(container: HTMLElement | null): [boolean, (held: boolean) => void] {
@@ -76,7 +94,9 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
 
   const [off, setOff] = React.useState(rt.choices.off);
   const [choice, setChoice] = React.useState<string | undefined>(rt.choices.renderer);
-  const [active, setActive] = React.useState<RendererFactory | undefined>(undefined);
+  const [active, setActive] = React.useState<string | undefined>(undefined);
+  const [stereo, setStereo] = React.useState<StereoMode | undefined>(rt.choices.stereo);
+  const xr = useImmersiveVrSupport();
   const [readout, setReadout] = React.useState("");
   const [shown, hold] = useControlVisibility(container);
 
@@ -122,7 +142,7 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
       audio: rt.audio,
       calm: rt.calm,
       onReadout: setReadout,
-      onRenderer: setActive,
+      onVisual: setActive,
       onStatus: (s) => rt.status.push(s),
     });
     engineRef.current = engine;
@@ -139,6 +159,10 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
   React.useEffect(() => {
     engineRef.current?.setRenderer(choice);
   }, [choice]);
+
+  React.useEffect(() => {
+    engineRef.current?.setStereo(stereo);
+  }, [stereo]);
 
   React.useEffect(() => {
     engineRef.current?.setEnabled(!off);
@@ -169,14 +193,26 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
     });
   }, [rt]);
 
-  const current = active?.id ?? choice ?? settings.visual;
-  const nextId = FACTORIES.length > 1 ? nextFactoryId(FACTORIES, current) : undefined;
-  const nextLabel = FACTORIES.find((f) => f.id === nextId)?.label;
+  const entries = React.useMemo(() => visualEntries(FACTORIES), []);
+  const activeEntry = entries.find((e) => e.key === active);
+  const next = entries.length > 1 ? nextVisualEntry(entries, active ?? choice) : undefined;
   const onSwitch = React.useCallback(() => {
-    if (!nextId) return;
-    rt.choices.renderer = nextId;
-    setChoice(nextId);
-  }, [rt, nextId]);
+    if (!next) return;
+    rt.choices.renderer = next.key;
+    setChoice(next.key);
+  }, [rt, next?.key]);
+
+  // the 3D switch: shown when stereo is set up, or the browser can do immersive VR (a headset)
+  const stereoMode = stereo ?? settings.stereo.mode;
+  const showStereo = settings.stereo.mode !== "off" || stereo !== undefined || xr;
+  const stereoCapable = FACTORIES.find((f) => f.id === activeEntry?.factoryId)?.stereo === true;
+  const onStereo = React.useCallback(() => {
+    setStereo((cur) => {
+      const n = nextStereoMode(cur ?? settings.stereo.mode);
+      rt.choices.stereo = n;
+      return n;
+    });
+  }, [rt, settings.stereo.mode]);
 
   return stashPlayerApi().ReactDOM.createPortal(
     <>
@@ -185,11 +221,15 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
       <Control
         shown={shown}
         enabled={!off}
-        rendererLabel={active?.label}
-        nextLabel={nextLabel}
+        rendererLabel={activeEntry?.label}
+        nextLabel={next?.label}
         readout={readout}
+        stereoLabel={showStereo ? stereoLabel(stereoMode) : undefined}
+        nextStereoLabel={stereoLabel(nextStereoMode(stereoMode))}
+        stereoUnsupported={!stereoCapable}
         onToggle={onToggle}
         onSwitch={onSwitch}
+        onStereo={onStereo}
         onHold={hold}
       />
     </>,

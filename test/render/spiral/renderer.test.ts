@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createSpiralRenderer, MAX_DPR } from "../../../src/render/spiral/renderer.ts";
-import { SPIRAL_DEFAULTS } from "../../../src/render/spiral/settings.ts";
+import { createSpiralRenderer, MAX_DPR, surfaceDepth } from "../../../src/render/spiral/renderer.ts";
+import { parseSpiralConfig, SPIRAL_DEFAULTS } from "../../../src/render/spiral/settings.ts";
 import { frame } from "../frame.ts";
 
 /** a GL stub that records calls by name */
@@ -80,5 +80,64 @@ describe("spiral renderer", () => {
     (canvas.listeners.get("webglcontextrestored") as () => void)();
     r.render(frame());
     assert.equal(calls.filter((c) => c === "drawArrays").length, 1);
+  });
+
+  it("draws one triangle per eye in side-by-side stereo, into the two halves", () => {
+    const calls: string[] = [];
+    const viewports: number[][] = [];
+    const gl = stubGl(calls);
+    const canvas = stubCanvas(
+      new Proxy(gl, {
+        get(t, prop: string) {
+          if (prop === "viewport") return (...a: number[]) => void viewports.push(a);
+          return (t as Record<string, unknown>)[prop];
+        },
+      }),
+    );
+    const r = createSpiralRenderer(SPIRAL_DEFAULTS);
+    r.resize(400, 100, 1);
+    r.mount(canvas as unknown as HTMLCanvasElement, undefined);
+    r.render(frame({ view: { mode: "sbs", squeeze: "half", depth: 1 } }));
+    assert.equal(calls.filter((c) => c === "drawArrays").length, 2);
+    assert.deepEqual(viewports, [
+      [0, 0, 200, 100],
+      [200, 0, 200, 100],
+    ]);
+  });
+
+  it("crossfades to another model: both drawn, the new one blended, then only the new one", () => {
+    const calls: string[] = [];
+    const canvas = stubCanvas(stubGl(calls));
+    const r = createSpiralRenderer({ ...parseSpiralConfig({ spiralCrossfade: 1 }) });
+    r.mount(canvas as unknown as HTMLCanvasElement, undefined);
+    assert.equal(r.variant?.(), "classic");
+    r.setVariant?.("Wormhole");
+    assert.equal(r.variant?.(), "tunnel");
+    r.render(frame({ dt: 0.1 }));
+    assert.equal(calls.filter((c) => c === "drawArrays").length, 2);
+    assert.ok(calls.includes("enable"), "blending on for the incoming layer");
+    calls.length = 0;
+    for (let i = 0; i < 12; i++) r.render(frame({ dt: 0.1 }));
+    calls.length = 0;
+    r.render(frame({ dt: 0.1 }));
+    assert.equal(calls.filter((c) => c === "drawArrays").length, 1);
+    r.setVariant?.("not a model");
+    assert.equal(r.variant?.(), "tunnel");
+  });
+
+  it("cycles models by itself when asked", () => {
+    const canvas = stubCanvas(stubGl([]));
+    const r = createSpiralRenderer(parseSpiralConfig({ spiralCycleSec: 10, spiralCycle: "classic, nebula" }));
+    r.mount(canvas as unknown as HTMLCanvasElement, undefined);
+    for (let i = 0; i < 101; i++) r.render(frame({ dt: 0.1 }));
+    assert.equal(r.variant?.(), "nebula");
+  });
+
+  it("gives surface models a well even in 2D, deeper in stereo; tunnels none", () => {
+    const off = { mode: "off" as const, squeeze: "half" as const, depth: 1 };
+    assert.ok(surfaceDepth("classic", off, 0.5) > 0);
+    assert.ok(surfaceDepth("classic", { ...off, mode: "sbs" }, 0.5) > surfaceDepth("classic", off, 0.5));
+    assert.equal(surfaceDepth("classic", off, 0), 0);
+    assert.equal(surfaceDepth("tunnel", { ...off, mode: "sbs" }, 1), 0);
   });
 });

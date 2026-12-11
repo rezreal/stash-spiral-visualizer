@@ -2,6 +2,7 @@
 // curve, keywords) and the visuals. The core owns the canvas, the clock and
 // the audio graph; a renderer only draws. Both sides are built against this
 // file: change it only together.
+import type { StereoSettings } from "./stereo.ts";
 
 /** What the core hands a renderer every animation frame. */
 export interface VisualFrame {
@@ -27,6 +28,11 @@ export interface VisualFrame {
   reducedMotion: boolean;
   /** 0..0.1 the largest allowed sine brightness modulation from the pulse (never a hard flash) */
   brightnessDepth: number;
+  /**
+   * side-by-side stereo layout (see stereo.ts); missing or mode "off" = one
+   * picture. Only handed to renderers whose factory says `stereo: true`.
+   */
+  view?: StereoSettings;
 }
 
 /** The audio graph a renderer may tap (Butterchurn needs a node). */
@@ -43,6 +49,16 @@ export interface Renderer {
   resize(width: number, height: number, dpr: number): void;
   render(frame: VisualFrame): void;
   dispose(): void;
+  /** switch to one of the factory's variants (e.g. a spiral model), ideally with a crossfade */
+  setVariant?(id: string): void;
+  /** the variant shown now (it may move on by itself, e.g. a cycling spiral) */
+  variant?(): string | undefined;
+}
+
+/** a sub-visual of a renderer the control can cycle through without a remount */
+export interface RendererVariant {
+  readonly id: string;
+  readonly label: string;
 }
 
 export interface RendererFactory {
@@ -50,5 +66,11 @@ export interface RendererFactory {
   readonly id: string;
   readonly label: string;
   /** settings: the plugin's whole settings map (each renderer reads its own keys) */
-  create(settings: Record<string, unknown>): Renderer;
+  create(settings: Record<string, unknown>, variant?: string): Renderer;
+  /** variants in cycle order; the renderer accepts their ids in setVariant */
+  readonly variants?: readonly RendererVariant[];
+  /** the variant create() starts with for these settings */
+  initialVariant?(settings: Record<string, unknown>): string;
+  /** draws VisualFrame.view side by side; other renderers always get a mono frame */
+  readonly stereo?: boolean;
 }

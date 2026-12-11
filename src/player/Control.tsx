@@ -1,6 +1,6 @@
 // The small control in the player's top-left corner: visuals on/off, the
-// renderer switch (cycles the renderers by label) and the phase + rate
-// readout. Fades out after HIDE_AFTER_MS without mouse movement over the
+// visual switch (cycles the spiral models, then the other renderers), the
+// 2D / 3D side-by-side switch and the phase + rate readout. Fades out after HIDE_AFTER_MS without mouse movement over the
 // player; stays while hovered or focused (keyboard users).
 
 export const HIDE_AFTER_MS = 3000;
@@ -14,8 +14,15 @@ export interface ControlProps {
   /** label of the renderer the switch goes to; undefined hides the switch (only one renderer) */
   nextLabel: string | undefined;
   readout: string;
+  /** label of the stereo mode now ("2D", "3D SBS"); undefined hides the switch */
+  stereoLabel?: string;
+  /** label of the mode the stereo switch goes to */
+  nextStereoLabel?: string;
+  /** the visual drawing now can't do stereo (shown in the tooltip) */
+  stereoUnsupported?: boolean;
   onToggle(): void;
   onSwitch(): void;
+  onStereo?(): void;
   /** hovered or focused: keep showing */
   onHold(held: boolean): void;
 }
@@ -50,6 +57,20 @@ export function Control(props: ControlProps) {
           onClick={props.onSwitch}
         >
           {rendererLabel ?? "…"}
+        </button>
+      )}
+      {enabled && props.stereoLabel !== undefined && (
+        <button
+          type="button"
+          className={`spiralviz-btn spiralviz-stereo${props.stereoLabel !== "2D" ? " is-on" : ""}`}
+          aria-label={`Stereo: ${props.stereoLabel}. Switch to ${props.nextStereoLabel ?? ""}`}
+          title={
+            `Switch to ${props.nextStereoLabel ?? ""} - set the headset player to the same mode` +
+            (props.stereoUnsupported ? " (only the spiral draws in 3D)" : "")
+          }
+          onClick={props.onStereo}
+        >
+          {props.stereoLabel}
         </button>
       )}
       {enabled && readout !== "" && <span className="spiralviz-readout">{readout}</span>}

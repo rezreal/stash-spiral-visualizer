@@ -4,13 +4,16 @@
 // for this page view (visuals on/off, renderer) which survive scene changes
 // until the page is reloaded.
 import { createAudioRouter, type AudioRouter } from "./audio/tap.ts";
+import type { StereoMode } from "./render/stereo.ts";
 import { createCalmCombiner, createStatusBroadcaster, type CalmCombiner, type StatusBroadcaster } from "./hook.ts";
 
 export interface ViewChoices {
   /** the viewer turned the visuals off for this page view */
   off: boolean;
-  /** renderer picked with the control; undefined = the setting */
+  /** visual picked with the control ("spiral/tunnel", "butterchurn"); undefined = the setting */
   renderer?: string;
+  /** stereo layout picked with the control; undefined = the setting */
+  stereo?: StereoMode;
 }
 
 export interface Runtime {

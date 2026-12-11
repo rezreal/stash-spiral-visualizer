@@ -58,6 +58,29 @@
   will-change: opacity, transform;
 }
 
+/* side-by-side stereo: the keyword box covers the stage and holds one copy
+   per eye, each placed and squashed per frame (src/player/keywordLayer.ts) */
+.spiralviz-keyword.is-stereo {
+  height: 100%;
+  inset: 0;
+  left: 0;
+  max-width: none;
+  top: 0;
+  translate: none;
+  width: 100%;
+}
+
+.spiralviz-keyword-eye {
+  max-width: 45%;
+  position: absolute;
+  transform-origin: 50% 50%;
+  white-space: nowrap;
+}
+
+.spiralviz-stereo.is-on {
+  border-color: var(--sv-accent);
+}
+
 /* the control: top-left, small, fades after a few seconds without movement */
 .spiralviz-control {
   align-items: center;

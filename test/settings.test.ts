@@ -115,3 +115,10 @@ describe("value parsers", () => {
     assert.deepEqual(parsePulseCurve(""), []);
   });
 });
+
+describe("stereo in the plugin settings", () => {
+  it("is off by default and read from stereo / stereoSqueeze / stereoDepth", () => {
+    assert.deepEqual(parseSettings({}).stereo, { mode: "off", squeeze: "half", depth: 1 });
+    assert.deepEqual(parseSettings({ stereo: "SBS", stereoSqueeze: "full", stereoDepth: "1.5" }).stereo, { mode: "sbs", squeeze: "full", depth: 1.5 });
+  });
+});

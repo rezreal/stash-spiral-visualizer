@@ -5,12 +5,15 @@ A **UI-only** [stash](https://github.com/stashapp/stash) plugin (v0.31.0) for
 stash plays in its normal scene player, where they show a black frame. The
 plugin draws visuals over the player instead:
 
-- a **hypnotic spiral** (default) or **MilkDrop presets** via Butterchurn,
+- **hypnotic spirals** in ten models (default) that blend into each other,
+  or **MilkDrop presets** via Butterchurn,
 - pulsing at an **entrainment rate that follows the session's arc**:
   induction → trance → wake-up,
 - reacting to the **audio** (loudness, bass, mid, treble),
 - with **your own keywords** from the scene's subtitles fading in at the
-  centre once the voice has said them.
+  centre once the voice has said them,
+- optionally in **side-by-side 3D** for a VR headset's video player (Pico,
+  Quest browsers), with real depth.
 
 Nothing leaves the browser; no server-side component.
 
@@ -53,8 +56,94 @@ Top-left of the player, fading out after 3 s without mouse movement over the
 player (it stays while hovered or focused):
 
 - **Visuals** on/off - for the rest of the page view (until reload).
-- The **visual's name** - click to switch to the next one (page view).
+- The **visual's name** - click to switch to the next one (page view): all
+  spiral models in turn (each blends into the next), then MilkDrop and the
+  Rings fallback.
+- **2D / 3D SBS / 3D 180°** - the stereo layout (page view). Shown when a
+  `stereo` setting is on or the browser supports immersive VR (a headset
+  browser); see [3D in a VR headset](#3d-in-a-vr-headset).
 - The **phase and rate**, e.g. `Trance · 5.6 Hz`.
+
+## Spiral models
+
+Pick one with `spiralModel` (name or label, any case) or click through them
+with the control. Every model is drawn in 3D (the depth shows in stereo):
+
+| Model | Label | Look | Geometry |
+| --- | --- | --- | --- |
+| `classic` | Classic | Archimedean arms, black and off-white (the original) | funnel |
+| `log` | Vortex | logarithmic multi-arm spiral, self-similar, ocean blues | funnel |
+| `rings` | Ripples | concentric rings drifting out, gently rippled, calm blues | funnel |
+| `star` | Star | arms along twisting polygons (`spiralSides`) | funnel |
+| `sunflower` | Sunflower | Fibonacci dots (13/21 parastichies) streaming outward | funnel |
+| `checker` | Op-art tunnel | checkerboard on the walls of a tube you glide through | tunnel |
+| `tunnel` | Wormhole | spiral stripes on a slowly breathing tube | tunnel |
+| `droste` | Droste | Escher-style twisted nested squares, an endless zoom | funnel |
+| `kaleido` | Kaleidoscope | mirrored wedges (`spiralSides`), rosettes that morph | funnel |
+| `nebula` | Nebula | soft swirling veils you fly through, with far specks | layers |
+
+Each model has its own default arms, twist, sides, speed, palette and
+style; whatever you set in the spiral settings applies to **every** model,
+whatever you leave empty stays the model's own.
+
+**Palettes** (`spiralPalette`): `classic` (black / off-white), `calm`
+(deep blues), `contrast` (black / white), `mono` (soft greys), `ember`,
+`ocean`, `violet`, or your own list of hex colours (`"#102030,#80c0ff"`).
+The older `spiralColors` still works; `spiralPalette` wins when both are
+set.
+
+**Falling in.** By default (`spiralFlow` = `fall`) every model streams
+outward from its centre, the optical flow of moving forward into it: arms
+and rings slide out, the dots and the Droste squares zoom in, the tunnels
+glide toward you, the nebula's veils fly past. `pull` reverses it (the arms
+slide into the centre). `spiralWell` (0-100 %, default 50) bends the flat
+models into a funnel even in 2D, so the centre recedes and darkens and the
+eye falls toward it; 0 is flat.
+
+**Focus.** `spiralFocus` (0-100 %, default 35) softens the periphery: the
+same filter that anti-aliases the bands widens toward the edges, so only the
+centre stays sharp. 0 keeps everything crisp.
+
+**Transitions.** Switching models crossfades over `spiralCrossfade` seconds
+(default 3): the new model opens from the centre outward, as if you fell
+through the old one. `spiralCycleSec` (default 0 = off, at least 10) moves
+on to the next model by itself after that much playing time, through
+`spiralCycle` (comma-separated models, default all), e.g. `"classic,
+tunnel, nebula"`.
+
+## 3D in a VR headset
+
+Headset browsers (Pico, Quest) can show a fullscreen video side by side in
+3D: the left half of the picture to the left eye, the right half to the
+right eye. Stash's fullscreen player is that picture, so the spiral can draw
+two views of a real 3D scene into the halves:
+
+1. In stash, open the scene, press play and go fullscreen.
+2. Set the headset player to **3D side by side** (Pico: the goggles icon /
+   display mode in the fullscreen toolbar), or to **180° 3D** for the dome.
+3. Click the control's **2D** button until it says the same mode: `3D SBS`
+   or `3D 180°` (or set `stereo` to `sbs` / `sbs180` to start that way).
+
+The page can't tell what mode the headset player is in, so the two must be
+set to match. On a headset browser (`navigator.xr` reports immersive VR) the
+button is shown even when `stereo` is off; nothing switches by itself, since
+a page view outside the player would show two half pictures.
+
+- **`sbs`**: a flat 3D screen. The spiral's surface sits at screen depth,
+  its funnel or tunnel recedes behind it, keywords float in front.
+- **`sbs180`**: each half is a 180° equirectangular view; the spiral
+  surrounds you as a dome ahead, tunnels run past you, the surround fades to
+  black beyond ~70°.
+- **`stereoSqueeze`**: `half` (default) for players that stretch each half
+  back to full width (what headset browsers do: half-SBS); `full` for a
+  player that shows each half at its own aspect.
+- **`stereoDepth`**: 0-2, default 1 (natural 64 mm eye separation); lower it
+  if the depth is uncomfortable, 0 is flat.
+
+Comfort: in stereo all motion runs at 60 % (turning and travelling depth
+fields are what make people queasy in a headset), and the photosensitivity
+limits below apply unchanged. Only the spiral draws in 3D; MilkDrop and the
+Rings fallback stay flat (the 3D button then has no effect on them).
 
 ## The pulse curve
 
@@ -132,7 +221,9 @@ Empty `keywords` turns the feature off (no subtitles are fetched).
 The visuals are designed not to flash:
 
 - The spiral turns **slowly and steadily**; the pulse does not move it
-  (zoom or speed wobbling at 5-10 Hz reads as vibration).
+  (zoom or speed wobbling at 5-10 Hz reads as vibration). Model changes
+  are slow crossfades between pictures of similar overall brightness; in
+  stereo all motion is slowed further.
 - The pulse is a **brightness sine**, by at most `pulseBrightness` %
   (default 8, capped at **10 %**, under the WCAG general-flash threshold of a
   10 % luminance change) - never a hard flash or an on/off change. 0 removes
@@ -156,7 +247,7 @@ invalid values use the default, numbers are clamped.
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `showFor` | STRING | `audio` | `audio`, `always` or `never` |
-| `visual` | STRING | `spiral` | `spiral` or `butterchurn`; unknown or failing → the next one |
+| `visual` | STRING | `spiral` | `spiral`, `butterchurn`, or a spiral model (`tunnel`, `spiral/nebula`); unknown or failing → the next one |
 | `inductionHz` | STRING | `10-6` | induction rate, start-end Hz |
 | `tranceHz` | STRING | `6-5` | trance rate |
 | `wakeupHz` | STRING | `5-12` | wake-up rate |
@@ -165,16 +256,28 @@ invalid values use the default, numbers are clamped.
 | `tranceMarkers` | STRING | `trance, deepener, deepening, deepen` | marker words for the trance start |
 | `wakeupMarkers` | STRING | `wakeup, wake up, wake-up, awakening, emerge, emergence, count up` | marker words for the wake-up start |
 | `pulseCurve` | STRING | – | explicit `time:Hz` points, replaces the phases |
-| `pulseBrightness` | NUMBER | 4 | 0-10 %, sine brightness modulation |
+| `pulseBrightness` | NUMBER | 8 | 0-10 %, sine brightness modulation |
 | `keywords` | STRING | – | words/phrases to show once spoken |
 | `captionLang` | STRING | first | subtitle language for the keywords |
 | `keywordDelayMs` | NUMBER | 300 | delay after the estimated spoken moment (0-5000) |
 | `keywordHoldMs` | NUMBER | 900 | full-opacity time of a keyword (200-10000) |
-| `spiralArms` | NUMBER | 2 | spiral: number of arms |
-| `spiralTwist` | NUMBER | 6 | spiral: how tightly the arms wind |
-| `spiralSpeed` | NUMBER | 12 | spiral: rotations per minute |
-| `spiralColors` | STRING | `#000000,#f2f2f2` | spiral: two or more hex colours |
-| `spiralStyle` | STRING | `classic` | spiral: `classic`, `colour` or `glow` |
+| `spiralModel` | STRING | `classic` | spiral model, see [Spiral models](#spiral-models) |
+| `spiralArms` | NUMBER | per model | spiral: number of arms (1-12) |
+| `spiralTwist` | NUMBER | per model | spiral: how tightly the arms wind (0-40) |
+| `spiralSides` | NUMBER | per model | spiral: polygon sides / mirror wedges (3-12) |
+| `spiralSpeed` | NUMBER | per model | spiral: rotations per minute (0-120) |
+| `spiralPalette` | STRING | per model | spiral: a palette name or hex colours |
+| `spiralColors` | STRING | – | spiral: hex colours (older; `spiralPalette` wins) |
+| `spiralStyle` | STRING | per model | spiral: `classic`, `colour` or `glow` |
+| `spiralFlow` | STRING | `fall` | spiral: `fall` (stream outward, as if falling in) or `pull` |
+| `spiralWell` | NUMBER | 50 | spiral: 0-100 %, funnel depth and darker centre |
+| `spiralFocus` | NUMBER | 35 | spiral: 0-100 %, softness of the edges |
+| `spiralCrossfade` | NUMBER | 3 | spiral: seconds to blend between models (0-10) |
+| `spiralCycleSec` | NUMBER | 0 | spiral: seconds per model when cycling by itself, 0 = off (min 10) |
+| `spiralCycle` | STRING | all | spiral: models to cycle through, comma-separated |
+| `stereo` | STRING | `off` | `off`, `sbs` or `sbs180` |
+| `stereoSqueeze` | STRING | `half` | `half` (stretched halves) or `full` |
+| `stereoDepth` | NUMBER | 1 | 0-2, eye separation |
 | `butterchurnPresets` | STRING | – | Butterchurn: restrict to these preset names |
 | `butterchurnCycleSec` | NUMBER | 60 | Butterchurn: seconds per preset, 0 = no cycling |
 
@@ -241,6 +344,14 @@ treble, `calm`, `reducedMotion`, `brightnessDepth` ≤ 0.1). The list lives in
 `src/render/factories.ts`. Frames run only while the visuals are on and the
 tab is visible (the audio keeps playing); the canvas follows the player's
 size with the device pixel ratio capped at 2.
+
+A factory may offer **variants** (the spiral's models) that the control
+cycles through without a remount (`Renderer.setVariant`, `variant()`), and
+may declare `stereo: true` to receive the side-by-side layout in
+`frame.view`. The spiral draws each eye through one entry point
+(`drawEye` in `src/render/spiral/renderer.ts`) from a per-pixel ray, so a
+WebXR caller that has a view and projection matrix per eye needs only one
+more ray mode there.
 
 ## License
 

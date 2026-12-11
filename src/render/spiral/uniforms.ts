@@ -10,6 +10,14 @@
 // scaled down by calm: never a hard edge, never a square wave. Audio and calm
 // move speed and contrast only through slowly smoothed values, so nothing
 // jumps from one frame to the next.
+//
+// Besides the turn there is `travel`, the same motion as a distance (one unit
+// per rotation): ripples drifting out, the tunnels' slow forward glide, the
+// Droste zoom. The flow setting picks the direction: "fall" (the default)
+// streams the patterns outward from the centre like moving forward into
+// them, "pull" draws them inward; only the uniforms are mirrored, the state
+// always counts up. In stereo both are slowed further (STEREO_MOTION): motion that
+// fills the whole field with depth is what makes people queasy in a headset.
 
 import type { VisualFrame } from "../types.ts";
 import { MAX_COLORS, type Rgb, type SpiralSettings, type SpiralStyle } from "./settings.ts";
@@ -41,10 +49,16 @@ export const CALM_CONTRAST_MIN = 0.7;
 export const REDUCED_MOTION_SPEED = 0.3;
 /** hard cap on the brightness modulation, whatever the frame asks */
 export const MAX_BRIGHTNESS_DEPTH = 0.1;
+/** speed factor while drawing side-by-side stereo (comfort in a headset) */
+export const STEREO_MOTION = 0.6;
+/** travel is wrapped here to keep float precision in the shaders (a common period of all models) */
+export const TRAVEL_WRAP = 840;
 
 export interface SpiralState {
   /** accumulated rotation, radians, wrapped to [0, 2π) */
   angle: number;
+  /** accumulated travel, in rotations, wrapped to [0, TRAVEL_WRAP) */
+  travel: number;
   /** eased play factor: 1 playing, PAUSED_DRIFT paused */
   play: number;
   /** smoothed audio drive 0..1 */
@@ -56,16 +70,25 @@ export interface SpiralState {
 }
 
 export function initialSpiralState(): SpiralState {
-  return { angle: 0, play: 1, drive: 0, calm: 0, started: false };
+  return { angle: 0, travel: 0, play: 1, drive: 0, calm: 0, started: false };
 }
 
 export interface SpiralUniforms {
   /** rotation, radians */
   angle: number;
+  /** distance travelled, in rotations (signed by the flow) */
+  travel: number;
+  /** 0..1 depth of the centre */
+  well: number;
+  /** 0..1 softness of the edges */
+  focus: number;
   /** >1 magnifies */
   zoom: number;
   twist: number;
   arms: number;
+  sides: number;
+  /** smoothed audio drive 0..1 (models may swell a little with it) */
+  drive: number;
   /** 0 classic, 1 colour, 2 glow */
   style: number;
   /** band contrast around the palette mean, 1 = as set */
@@ -165,20 +188,30 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
     (reduced ? REDUCED_MOTION_SPEED : 1) *
     play *
     (1 + AUDIO_SPEED * drive);
-  const omega = (settings.speedRpm * TAU) / 60;
-  let angle = (state.angle + omega * speed * dt) % TAU;
+  const stereo = frame.view !== undefined && frame.view.mode !== "off";
+  const turns = (settings.speedRpm / 60) * speed * (stereo ? STEREO_MOTION : 1) * dt;
+  let angle = (state.angle + TAU * turns) % TAU;
   if (angle < 0) angle += TAU;
+  let travel = (finiteOr(state.travel, 0) + turns) % TRAVEL_WRAP;
+  if (travel < 0) travel += TRAVEL_WRAP;
 
   const depth =
     Math.min(Math.max(finiteOr(frame.brightnessDepth, 0), 0), MAX_BRIGHTNESS_DEPTH) * (reduced ? 0.5 : 1) * pulseAmp;
 
   const pal = palette(settings.colors);
+  // the shaders' arms flow inward for a growing angle: mirror it for "fall"
+  const fall = settings.flow !== "pull";
   return {
     uniforms: {
-      angle,
+      angle: fall && angle > 0 ? TAU - angle : angle,
+      travel: fall ? travel : -travel,
+      well: clamp01(finiteOr(settings.well, 0)),
+      focus: clamp01(finiteOr(settings.focus, 0)),
       zoom: 1,
       twist: settings.twist,
       arms: settings.arms,
+      sides: settings.sides,
+      drive,
       style: styleIndex(settings.style),
       contrast: (1 + AUDIO_CONTRAST * drive) * (1 - (1 - CALM_CONTRAST_MIN) * calm),
       // a dip from 1 down to 1 - depth: full-white bands never clip
@@ -189,6 +222,6 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
       mean: pal.mean,
       glowColor: pal.glowColor,
     },
-    state: { angle, play, drive, calm, started: true },
+    state: { angle, travel, play, drive, calm, started: true },
   };
 }

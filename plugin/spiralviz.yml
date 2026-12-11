@@ -1,7 +1,8 @@
 name: Spiral Visualizer
 description: >-
   Visuals for audio-only scenes (mp3/m4a sessions that show a black frame in
-  stash's player): a hypnotic spiral or MilkDrop presets, pulsing at a rate
+  stash's player): hypnotic spirals in ten blending models or MilkDrop
+  presets, optionally side by side in 3D for a VR headset, pulsing at a rate
   that follows the session's arc (induction, trance, wake-up), reacting to the
   audio, with your own keywords from the subtitles fading in once they have
   been spoken. No hard flashes.
@@ -30,8 +31,8 @@ settings:
   visual:
     displayName: Visual
     description: >-
-      Which visual to draw: spiral (default) or butterchurn (MilkDrop
-      presets). An unknown name, or a visual the browser can't run (e.g. no
+      Which visual to draw: spiral (default), butterchurn (MilkDrop
+      presets), or a spiral model by name (e.g. tunnel). An unknown name, or a visual the browser can't run (e.g. no
       WebGL), falls back to the next one. The control can switch for the page
       view.
     type: STRING
@@ -127,37 +128,114 @@ settings:
       600 ms fade-out. Default 900 (200-10000). Words show one at a time;
       one that has waited more than 2 s is skipped.
     type: NUMBER
+  spiralModel:
+    displayName: Spiral model
+    description: >-
+      classic (default), log (Vortex), rings (Ripples), star, sunflower,
+      checker (Op-art tunnel), tunnel (Wormhole), droste, kaleido or nebula.
+      The control's visual button clicks through all of them.
+    type: STRING
   spiralArms:
     displayName: Spiral arms
     description: >-
-      Number of arms of the spiral. Default 2.
+      Number of arms (1-12). Empty: each model's own (classic 2).
     type: NUMBER
   spiralTwist:
     displayName: Spiral twist
     description: >-
-      How tightly the arms wind: turns from the centre to the edge. Default 6;
-      lower is more open, higher is tighter.
+      How tightly the arms wind (0-40); lower is more open, higher is
+      tighter. Empty: each model's own (classic 6).
+    type: NUMBER
+  spiralSides:
+    displayName: Spiral sides
+    description: >-
+      Polygon sides of the star model, mirror wedges of the kaleidoscope,
+      checker columns of the op-art tunnel (3-12). Empty: each model's own.
     type: NUMBER
   spiralSpeed:
     displayName: Spiral speed (rotations per minute)
     description: >-
-      Rotation speed of the spiral in rotations per minute. Default 6, a slow
-      steady turn. Loud passages add at most 8 %, slowly; calm (from other
-      plugins) slows it.
+      Rotation speed in rotations per minute (0-120). Empty: each model's own
+      slow, steady turn (classic 6). Loud passages add at most 8 %, slowly;
+      calm (from other plugins) slows it.
     type: NUMBER
-  spiralColors:
-    displayName: Spiral colours
+  spiralPalette:
+    displayName: Spiral palette
     description: >-
-      Two or more hex colours the arms alternate between, comma-separated.
-      Default "#000000,#f2f2f2" (black and off-white).
+      classic (black / off-white), calm, contrast, mono, ember, ocean, violet,
+      or your own hex colours, comma-separated ("#102030,#80c0ff"). Empty:
+      each model's own.
+    type: STRING
+  spiralColors:
+    displayName: Spiral colours (older)
+    description: >-
+      Two or more hex colours, comma-separated. Kept for older setups; the
+      palette setting wins when both are set.
     type: STRING
   spiralStyle:
     displayName: Spiral style
     description: >-
-      classic (default): crisp arms in the spiral colours. colour: the
-      colours blend into a slowly shifting gradient. glow: soft, blurred arms
-      with a gentle glow.
+      classic: crisp bands in the palette colours. colour: the colours blend
+      into a slowly shifting gradient. glow: soft bands with a gentle glow.
+      Empty: each model's own.
     type: STRING
+  spiralFlow:
+    displayName: Spiral flow
+    description: >-
+      fall (default): the patterns stream outward from the centre and the
+      tunnels glide toward you, as if falling into them. pull: the arms slide
+      into the centre instead.
+    type: STRING
+  spiralWell:
+    displayName: Spiral well depth (%)
+    description: >-
+      0-100, default 50: how far the centre recedes (a funnel, even in 2D)
+      and darkens. 0 is flat.
+    type: NUMBER
+  spiralFocus:
+    displayName: Spiral edge softness (%)
+    description: >-
+      0-100, default 35: how much the edges blur, so only the centre is
+      sharp. 0 keeps everything crisp.
+    type: NUMBER
+  spiralCrossfade:
+    displayName: Spiral crossfade (seconds)
+    description: >-
+      How long switching models blends, the new one opening from the centre.
+      Default 3 (0-10).
+    type: NUMBER
+  spiralCycleSec:
+    displayName: Spiral model cycle (seconds)
+    description: >-
+      Moves on to the next model by itself after this much playing time
+      (at least 10). Default 0: off.
+    type: NUMBER
+  spiralCycle:
+    displayName: Spiral models to cycle
+    description: >-
+      Comma-separated models for the cycle, e.g. "classic, tunnel, nebula".
+      Empty (default): all.
+    type: STRING
+  stereo:
+    displayName: 3D side by side
+    description: >-
+      off (default), sbs (a flat 3D screen) or sbs180 (180° 3D dome), for a VR
+      headset's fullscreen player set to the same mode. The control's 2D/3D
+      button switches it for the page view; on a headset browser that button
+      is always shown. Only the spiral draws in 3D.
+    type: STRING
+  stereoSqueeze:
+    displayName: 3D side-by-side squeeze
+    description: >-
+      half (default): the player stretches each half to the full width
+      (headset browsers do). full: each half is shown at its own aspect.
+    type: STRING
+  stereoDepth:
+    displayName: 3D depth
+    description: >-
+      0-2, default 1 (natural eye separation). Lower it if the depth feels
+      too strong; 0 is flat.
+    type: NUMBER
   butterchurnPresets:
     displayName: MilkDrop presets
     description: >-

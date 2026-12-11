@@ -2,6 +2,7 @@
 // missing, empty or invalid falls back to the default, numbers are clamped.
 // The renderers' own keys (spiral*, butterchurn*) are read by the renderers
 // from the raw map. Pure.
+import { parseStereoSettings, STEREO_DEFAULTS, type StereoSettings } from "./render/stereo.ts";
 import { parseList } from "./text/words.ts";
 
 export type ShowFor = "audio" | "always" | "never";
@@ -38,6 +39,8 @@ export interface Settings {
   captionLang: string;
   keywordDelayMs: number;
   keywordHoldMs: number;
+  /** side-by-side stereo output (keys stereo, stereoSqueeze, stereoDepth) */
+  stereo: StereoSettings;
 }
 
 export const HZ_MIN = 0.5;
@@ -66,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   captionLang: "",
   keywordDelayMs: 300,
   keywordHoldMs: 900,
+  stereo: STEREO_DEFAULTS,
 };
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -176,6 +180,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     captionLang: str(r.captionLang),
     keywordDelayMs: clamp(num(r.keywordDelayMs) ?? d.keywordDelayMs, 0, KEYWORD_DELAY_MAX_MS),
     keywordHoldMs: clamp(num(r.keywordHoldMs) ?? d.keywordHoldMs, KEYWORD_HOLD_MIN_MS, KEYWORD_HOLD_MAX_MS),
+    stereo: parseStereoSettings(r),
   };
 }
 
