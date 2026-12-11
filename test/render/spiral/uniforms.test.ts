@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { SPIRAL_DEFAULTS, type SpiralSettings } from "../../../src/render/spiral/settings.ts";
 import {
   CALM_SPEED_MIN,
+  phaseMotion,
+  sessionDepth,
+  SWAY_HZ,
   initialSpiralState,
   MAX_BRIGHTNESS_DEPTH,
   palette,
@@ -18,7 +21,7 @@ import { frame } from "../frame.ts";
 
 const TAU = Math.PI * 2;
 // "pull" keeps the uniform angle counting up, as the state does
-const S: SpiralSettings = { ...SPIRAL_DEFAULTS, speedRpm: 12, flow: "pull" };
+const S: SpiralSettings = { ...SPIRAL_DEFAULTS, speedRpm: 12, flow: "pull", phaseMotion: false };
 
 /** runs frames and returns the last step */
 function run(frames: VisualFrame[], settings = S, state: SpiralState = initialSpiralState()) {
@@ -182,6 +185,7 @@ describe("spiralUniforms contrast and palette", () => {
       flow: "pull",
       well: 0.5,
       focus: 0.2,
+      phaseMotion: false,
       speedRpm: 12,
       style: "glow",
       colors: [
@@ -240,5 +244,68 @@ describe("spiralUniforms travel, flow and stereo comfort", () => {
     const w = spiralUniforms(frame(), initialSpiralState(), { ...S, well: 3, focus: -1 }).uniforms;
     assert.equal(w.well, 1);
     assert.equal(w.focus, 0);
+  });
+});
+
+describe("phase motion", () => {
+  const P: SpiralSettings = { ...S, phaseMotion: true };
+  const at = (phase: "induction" | "trance" | "wakeup", progress: number, pulseHz: number) =>
+    frame({ pulseHz, session: { phase, progress } });
+
+  it("deepens through the induction, holds in the trance, surfaces in the wake-up", () => {
+    assert.equal(sessionDepth(at("induction", 0, 10)), 0);
+    assert.equal(sessionDepth(at("induction", 0.5, 8)), 0.5);
+    assert.equal(sessionDepth(at("trance", 0.3, 5)), 1);
+    assert.equal(sessionDepth(at("wakeup", 0.25, 8)), 0.5);
+    assert.equal(sessionDepth(at("wakeup", 0.9, 12)), 0);
+    assert.equal(sessionDepth(frame({})), 0.5, "unknown length: in between");
+  });
+
+  it("turns fast at the start, slow in the trance, briskly in the wake-up", () => {
+    const start = phaseMotion(at("induction", 0, 10));
+    const trance = phaseMotion(at("trance", 0.5, 5));
+    const wake = phaseMotion(at("wakeup", 0.9, 12));
+    assert.ok(start.pace > 1.1, `start ${start.pace}`);
+    assert.ok(trance.pace < 0.7, `trance ${trance.pace}`);
+    assert.ok(wake.pace > 1.2, `wake ${wake.pace}`);
+  });
+
+  it("sways strongly early, faintly in the trance, not at all in the wake-up", () => {
+    assert.ok(phaseMotion(at("induction", 0, 10)).sway > 0.25);
+    const t = phaseMotion(at("trance", 0.5, 5)).sway;
+    assert.ok(t > 0 && t < 0.1);
+    assert.equal(phaseMotion(at("wakeup", 0.1, 6)).sway, 0);
+  });
+
+  it("smooths a jump in the phase (a seek) over seconds", () => {
+    let st = initialSpiralState();
+    st = spiralUniforms({ ...at("trance", 0.5, 5), dt: 0.016 }, st, P).state;
+    const before = st.pace;
+    st = spiralUniforms({ ...at("wakeup", 0.9, 12), dt: 0.016 }, st, P).state;
+    assert.ok(Math.abs(st.pace - before) < 0.01, "no jump within a frame");
+  });
+
+  it("sways the speed at breathing pace, and not under reduced motion", () => {
+    const rates = (reducedMotion: boolean) => {
+      let st = initialSpiralState();
+      const out: number[] = [];
+      for (let i = 0; i < Math.round(1 / SWAY_HZ / 0.05); i++) {
+        const prev = st.angle;
+        st = spiralUniforms({ ...at("induction", 0, 7), reducedMotion, dt: 0.05 }, st, P).state;
+        out.push((((st.angle - prev) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+      }
+      return out;
+    };
+    const r = rates(false);
+    assert.ok(Math.max(...r) / Math.min(...r) > 1.5, "a clear swell and ebb");
+    const q = rates(true);
+    assert.ok(Math.max(...q) / Math.min(...q) < 1.01);
+  });
+
+  it("is off with spiralSteady", () => {
+    let st = initialSpiralState();
+    st = spiralUniforms({ ...at("trance", 0.5, 5), dt: 0.016 }, st, S).state;
+    assert.equal(st.pace, 1);
+    assert.equal(st.sway, 0);
   });
 });

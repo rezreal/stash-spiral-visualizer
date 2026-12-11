@@ -14,9 +14,10 @@
 // - Visuals are picked by key ("spiral/tunnel", "butterchurn"); switching
 //   between variants of the mounted renderer (spiral models) is handed to the
 //   renderer (it crossfades), anything else remounts.
-// - Stereo: the setting, overridden by the control. Only renderers whose
-//   factory says `stereo` get the layout in their frames; the keyword layer
-//   follows whatever the mounted renderer draws.
+// - Stereo only exists in the VR player: the page always shows one 2D
+//   picture. The VR player streams 180° side by side unless the `stereo`
+//   setting says sbs, or startVr is asked for another layout. Only renderers
+//   whose factory says `stereo` get the layout in their frames.
 // - VR player (vrStream.ts): while on, the renderer draws at the stream's
 //   size and every frame is composited (with the keyword) into a live video
 //   that the headset's own player shows.
@@ -33,8 +34,12 @@ import type { AudioTap, RendererFactory, VisualFrame } from "../render/types.ts"
 import type { StashMarker } from "../scene.ts";
 import { brightnessDepth, type Settings } from "../settings.ts";
 import { createKeywordLayer } from "./keywordLayer.ts";
+import { sessionAt } from "./session.ts";
 import { createRenderScale, startVrStream, streamPlacements, streamSize, type KeywordFrame, type RenderScale, type VrStream } from "./vrStream.ts";
 import type { KeywordPlacement } from "../render/stereo.ts";
+
+/** the VR player's layout when neither the setting nor the caller picks one: 180° fills the view */
+export const VR_DEFAULT_MODE: StereoMode = "sbs180";
 import type { VideoHandle } from "./videoHandle.ts";
 
 export const MAX_DPR = 2;
@@ -72,10 +77,12 @@ export interface VisualEngine {
   setKeywords(events: readonly KeywordEvent[]): void;
   /** the visual to use ("spiral/tunnel", "butterchurn"); undefined = the setting */
   setRenderer(key: string | undefined): void;
-  /** stereo layout; undefined = the setting */
-  setStereo(mode: StereoMode | undefined): void;
-  /** plays the visuals as a fullscreen video for the headset's player; call from a click. False when it can't */
-  startVr(): boolean;
+  /**
+   * plays the visuals as a fullscreen video for the headset's player, in
+   * `mode` (default: the stereo setting, else 180°); call from a click.
+   * False when it can't
+   */
+  startVr(mode?: StereoMode): boolean;
   stopVr(): void;
   setEnabled(on: boolean): void;
   dispose(): void;
@@ -86,7 +93,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   let cfg: EngineConfig | undefined;
   let enabled = false;
   let wantedRenderer: string | undefined;
-  let wantedStereo: StereoMode | undefined;
+  let vrMode: StereoMode | undefined;
   /** the variant the mounted renderer shows */
   let mountedVariant: string | undefined;
   const kw = createKeywordLayer(keywordEl);
@@ -191,11 +198,17 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     deps.onVisual(undefined);
   }
 
-  function stereoSettings(): StereoSettings | undefined {
+  /** the VR player's layout (whether or not it runs) */
+  function vrLayout(): StereoSettings | undefined {
     if (!cfg || !mounted?.factory.stereo) return undefined;
     const s = cfg.settings.stereo;
-    const mode = wantedStereo ?? s.mode;
+    const mode = vrMode ?? (s.mode === "off" ? VR_DEFAULT_MODE : s.mode);
     return mode === "off" ? undefined : { ...s, mode };
+  }
+
+  /** what the renderer draws: stereo only into the VR player */
+  function stereoSettings(): StereoSettings | undefined {
+    return vr ? vrLayout() : undefined;
   }
 
   function wanted(): { factoryId: string | undefined; variant: string | undefined } {
@@ -355,6 +368,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
         reducedMotion: reduced,
         brightnessDepth: brightnessDepth(cfg.settings),
         view: stereoSettings(),
+        session: sessionAt(c, pos),
       };
       try {
         mounted.renderer.render(f);
@@ -450,9 +464,10 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       }
       remount();
     },
-    startVr() {
+    startVr(mode) {
       if (vr) return true;
-      const s = stereoSettings();
+      vrMode = mode;
+      const s = vrLayout();
       try {
         vrScale = createRenderScale();
         vr = startVrStream({
@@ -480,11 +495,6 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     },
     stopVr() {
       vr?.stop();
-    },
-    setStereo(mode) {
-      if (mode === wantedStereo) return;
-      wantedStereo = mode;
-      applySize();
     },
     setEnabled(on) {
       if (on === enabled) return;

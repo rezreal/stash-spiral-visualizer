@@ -60,11 +60,13 @@ player (it stays while hovered or focused):
 - The **visual's name** - click to switch to the next one (page view): all
   spiral models in turn (each blends into the next), then MilkDrop and the
   Rings fallback.
-- **2D / 3D SBS / 3D 180°** - the stereo layout (page view), and
-- **VR player** - the visuals as a fullscreen video for the headset's own
-  3D modes. Both are shown when a `stereo` setting is on or the browser
-  supports immersive VR (a headset browser); see
+- **VR player** - the visuals as a fullscreen 180° 3D video for the
+  headset's own player (the page itself is always 2D). Shown on a headset
+  browser (immersive VR supported) or when the `stereo` setting is set; see
   [3D in a VR headset](#3d-in-a-vr-headset).
+
+The control steps down out of the way when one of stash's notices (e.g. a
+toy connection error) would cover it.
 - The **phase and rate**, e.g. `Trance · 5.6 Hz`.
 
 ## Spiral models
@@ -108,6 +110,17 @@ slide into the centre). `spiralWell` (0-100 %, default 50) bends the flat
 models into a funnel even in 2D, so the centre recedes and darkens and the
 eye falls toward it; 0 is flat.
 
+**Following the session.** The turn follows the session's arc like the
+pulse does: its pace tracks the pulse rate (faster at the alpha-ish start
+and the wake-up, slower in the theta trance) and settles a further quarter
+as the induction deepens. On top, a **sway**: the speed swells and ebbs at
+breathing pace (six times a minute) - strongly at the start of the
+induction, a rocking that draws the eye in, fading to a faint breath in the
+trance and gone in the wake-up, which turns steadily and briskly back up.
+Changes are smoothed over seconds, so phase changes and seeks never jerk;
+calm and reduced motion still the sway. `spiralSteady` turns it off (one
+steady speed).
+
 **Focus.** `spiralFocus` (0-100 %, default 35) softens the periphery: the
 same filter that anti-aliases the bands widens toward the edges, so only the
 centre stays sharp. 0 keeps everything crisp.
@@ -128,20 +141,18 @@ itself, not what the page draws over it - and an audio-only scene's video
 has none (switching stash's own fullscreen player to 3D freezes and falls
 back to 2D). So the plugin plays the visuals as a video of their own:
 
-1. In stash, open the scene and press play.
-2. Click the control's **2D** button until it says `3D SBS` or `3D 180°`
-   (or set `stereo` to `sbs` / `sbs180` to start that way).
-3. Click **VR player**: the spiral (with the keywords) becomes a live
-   fullscreen video (a `captureStream` of the visuals, muted; the scene's
-   own element keeps playing the sound, and play/pause in the headset player
-   is passed on to it).
-4. In the headset player's video settings pick the same mode: **3D side by
-   side** for `3D SBS`, **180° 3D** for `3D 180°`.
+1. In stash, open the scene and press play (or use stash-webxr's **Play in
+   VR**, which opens the VR player for you).
+2. Click **VR player**: the spiral (with the keywords) becomes a live
+   fullscreen 180° 3D video (a `captureStream` of the visuals, muted; the
+   scene's own element keeps playing the sound, and play/pause in the
+   headset player is passed on to it).
+3. In the headset player's video settings pick **180° 3D** (or **3D side by
+   side** if `stereo` is `sbs`).
 
-Leaving fullscreen ends the VR player. The page can't tell what mode the
-headset player is in, so the two must be set to match. On a headset browser
-(`navigator.xr` reports immersive VR) the 2D/3D and VR player buttons are
-shown even when `stereo` is off; nothing switches by itself.
+Leaving fullscreen ends the VR player. The page itself always shows the 2D
+picture; the page can't tell what mode the headset player is in, so pick the
+matching one there.
 
 On the Pico the player accepts the stream in its 3D modes. **180° 3D** is
 the one to use: it fills your view, while side by side is a flat screen
@@ -153,11 +164,13 @@ The VR player renders the visuals at 50-100% of the stream's size
 (1920x1080 for side by side, 2048x1024 for 180°) and scales them up,
 adjusting every few seconds to keep about 45-60 frames per second.
 
+Layouts (`stereo`):
+
+- **`sbs180`** (default): each half is a 180° equirectangular view; the
+  spiral surrounds you as a dome ahead, tunnels run past you, the surround
+  fades to black beyond ~70°.
 - **`sbs`**: a flat 3D screen. The spiral's surface sits at screen depth,
   its funnel or tunnel recedes behind it, keywords float in front.
-- **`sbs180`**: each half is a 180° equirectangular view; the spiral
-  surrounds you as a dome ahead, tunnels run past you, the surround fades to
-  black beyond ~70°.
 - **`stereoSqueeze`**: `half` (default) for players that stretch each half
   back to full width (what headset browsers do: half-SBS); `full` for a
   player that shows each half at its own aspect.
@@ -167,7 +180,7 @@ adjusting every few seconds to keep about 45-60 frames per second.
 Comfort: in stereo all motion runs at 60 % (turning and travelling depth
 fields are what make people queasy in a headset), and the photosensitivity
 limits below apply unchanged. Only the spiral draws in 3D; MilkDrop and the
-Rings fallback stay flat (the 3D button then has no effect on them).
+Rings fallback stay flat (their VR player video is 2D).
 
 ## The pulse curve
 
@@ -296,10 +309,11 @@ invalid values use the default, numbers are clamped.
 | `spiralFlow` | STRING | `fall` | spiral: `fall` (stream outward, as if falling in) or `pull` |
 | `spiralWell` | NUMBER | 50 | spiral: 0-100 %, funnel depth and darker centre |
 | `spiralFocus` | NUMBER | 35 | spiral: 0-100 %, softness of the edges |
+| `spiralSteady` | BOOLEAN | off | spiral: one steady speed instead of following the session phases |
 | `spiralCrossfade` | NUMBER | 3 | spiral: seconds to blend between models (0-10) |
 | `spiralCycleSec` | NUMBER | 0 | spiral: seconds per model when cycling by itself, 0 = off (min 10) |
 | `spiralCycle` | STRING | all | spiral: models to cycle through, comma-separated |
-| `stereo` | STRING | `off` | `off`, `sbs` or `sbs180` |
+| `stereo` | STRING | `sbs180` | VR player layout: `sbs180` or `sbs`; setting it shows the VR player button everywhere |
 | `stereoSqueeze` | STRING | `half` | `half` (stretched halves) or `full` |
 | `stereoDepth` | NUMBER | 1 | 0-2, eye separation |
 | `butterchurnPresets` | STRING | – | Butterchurn: restrict to these preset names |
@@ -364,8 +378,8 @@ window.stashSpiralViz.stopVr()
 
 `startVr(opts?)` opens the [VR player](#3d-in-a-vr-headset) as if its button
 had been clicked: the visuals as a fullscreen video for the headset's own
-3D modes. `stereo` (`"off"`, `"sbs"`, `"sbs180"`, optional) also sets the
-control's 2D/3D button. Call it inside a user gesture (a click), since it
+3D modes. `stereo` (`"sbs180"`, `"sbs"` or `"off"` for a 2D video;
+default: the `stereo` setting, else 180°) picks the layout. Call it inside a user gesture (a click), since it
 requests fullscreen. It returns `false` when no visuals are showing
 (`status().active` is false), the browser can't stream a canvas or the
 fullscreen request is refused right away; fall back to your own fullscreen

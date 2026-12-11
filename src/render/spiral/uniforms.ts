@@ -18,6 +18,16 @@
 // them, "pull" draws them inward; only the uniforms are mirrored, the state
 // always counts up. In stereo both are slowed further (STEREO_MOTION): motion that
 // fills the whole field with depth is what makes people queasy in a headset.
+//
+// Phase motion (on unless spiralSteady): the turn follows the
+// session like the binaural pulse does. Its pace tracks the pulse rate
+// (sqrt(Hz / PACE_REF_HZ): faster at the alpha-ish start and the wake-up,
+// slower in the theta trance) and settles a further quarter as the induction
+// deepens. On top, a sway: the speed swells and ebbs at breathing pace
+// (SWAY_HZ, six breaths a minute), strongly at the start of the induction,
+// a rocking that draws the eye in, fading to a faint breath in the trance and
+// gone in the wake-up, which turns steadily and briskly back up. Pace and
+// sway are smoothed over seconds, so phase changes and seeks never jerk.
 
 import type { VisualFrame } from "../types.ts";
 import { MAX_COLORS, type Rgb, type SpiralSettings, type SpiralStyle } from "./settings.ts";
@@ -51,6 +61,20 @@ export const REDUCED_MOTION_SPEED = 0.3;
 export const MAX_BRIGHTNESS_DEPTH = 0.1;
 /** speed factor while drawing side-by-side stereo (comfort in a headset) */
 export const STEREO_MOTION = 0.6;
+/** pulse rate at which the phase pace is 1 */
+export const PACE_REF_HZ = 7;
+export const PACE_MIN = 0.6;
+export const PACE_MAX = 1.3;
+/** how much slower the full trance depth turns (on top of the pulse) */
+export const DEPTH_SLOWDOWN = 0.25;
+/** sway frequency: six breaths a minute */
+export const SWAY_HZ = 0.1;
+/** sway amplitude (fraction of the speed) at the start of the induction */
+export const SWAY_INDUCTION = 0.3;
+/** ... and in the trance */
+export const SWAY_TRANCE = 0.08;
+/** time constant of the pace / sway smoothing */
+export const PHASE_TAU_SEC = 4;
 /** travel is wrapped here to keep float precision in the shaders (a common period of all models) */
 export const TRAVEL_WRAP = 840;
 
@@ -65,12 +89,18 @@ export interface SpiralState {
   drive: number;
   /** smoothed calm 0..1 */
   calm: number;
+  /** smoothed phase pace (speed factor) */
+  pace: number;
+  /** smoothed sway amplitude */
+  sway: number;
+  /** sway cycles, wrapped to [0, 1) */
+  swayPhase: number;
   /** false until the first frame seeded the smoothed values */
   started: boolean;
 }
 
 export function initialSpiralState(): SpiralState {
-  return { angle: 0, travel: 0, play: 1, drive: 0, calm: 0, started: false };
+  return { angle: 0, travel: 0, play: 1, drive: 0, calm: 0, pace: 1, sway: 0, swayPhase: 0, started: false };
 }
 
 export interface SpiralUniforms {
@@ -164,6 +194,27 @@ export function palette(colors: readonly Rgb[]): Palette {
   return p;
 }
 
+/** how deep into the session: 0 at the start and the end of the wake-up's first half, 1 through the trance */
+export function sessionDepth(frame: VisualFrame): number {
+  const s = frame.session;
+  if (!s) return 0.5;
+  const p = clamp01(finiteOr(s.progress, 0));
+  if (s.phase === "induction") return p;
+  if (s.phase === "trance") return 1;
+  return 1 - Math.min(1, p / 0.5);
+}
+
+/** the phase motion targets: speed factor and sway amplitude (before smoothing) */
+export function phaseMotion(frame: VisualFrame): { pace: number; sway: number } {
+  const hz = finiteOr(frame.pulseHz, PACE_REF_HZ);
+  const fromPulse = Math.min(PACE_MAX, Math.max(PACE_MIN, Math.sqrt(Math.max(hz, 0) / PACE_REF_HZ)));
+  const d = sessionDepth(frame);
+  const pace = Math.min(PACE_MAX, Math.max(PACE_MIN, fromPulse * (1 - DEPTH_SLOWDOWN * d)));
+  const waking = frame.session?.phase === "wakeup";
+  const sway = waking ? 0 : SWAY_INDUCTION * (1 - d) + SWAY_TRANCE * d;
+  return { pace, sway };
+}
+
 /**
  * One frame: integrates the rotation and returns the uniforms and the next
  * state. Speed changes only change the angle's rate, so they never jump it.
@@ -183,12 +234,22 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
   const wave = Math.sin(TAU * finiteOr(frame.pulsePhase, 0));
   const pulseAmp = 1 - (1 - CALM_PULSE_MIN) * calm;
 
+  const stereo = frame.view !== undefined && frame.view.mode !== "off";
+  const target = settings.phaseMotion ? phaseMotion(frame) : { pace: 1, sway: 0 };
+  // calm and reduced motion still the sway; stereo halves it (comfort)
+  const swayTarget = target.sway * (1 - calmTarget) * (reduced ? 0 : 1) * (stereo ? 0.5 : 1);
+  const pace = state.started ? ease(state.pace, target.pace, dt, PHASE_TAU_SEC) : target.pace;
+  const swayAmp = state.started ? ease(state.sway, swayTarget, dt, PHASE_TAU_SEC) : swayTarget;
+  const swayPhase = (finiteOr(state.swayPhase, 0) + SWAY_HZ * dt) % 1;
+  const sway = 1 + swayAmp * Math.sin(TAU * swayPhase);
+
   const speed =
+    pace *
+    sway *
     (1 - (1 - CALM_SPEED_MIN) * calm) *
     (reduced ? REDUCED_MOTION_SPEED : 1) *
     play *
     (1 + AUDIO_SPEED * drive);
-  const stereo = frame.view !== undefined && frame.view.mode !== "off";
   const turns = (settings.speedRpm / 60) * speed * (stereo ? STEREO_MOTION : 1) * dt;
   let angle = (state.angle + TAU * turns) % TAU;
   if (angle < 0) angle += TAU;
@@ -222,6 +283,6 @@ export function spiralUniforms(frame: VisualFrame, state: SpiralState, settings:
       mean: pal.mean,
       glowColor: pal.glowColor,
     },
-    state: { angle, travel, play, drive, calm, started: true },
+    state: { angle, travel, play, drive, calm, pace, sway: swayAmp, swayPhase, started: true },
   };
 }

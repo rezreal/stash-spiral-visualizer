@@ -77,10 +77,6 @@
   white-space: nowrap;
 }
 
-.spiralviz-stereo.is-on {
-  border-color: var(--sv-accent);
-}
-
 /* the control: top-left, small, fades after a few seconds without movement */
 .spiralviz-control {
   align-items: center;
@@ -96,7 +92,7 @@
   pointer-events: auto;
   position: absolute;
   top: 0.6rem;
-  transition: opacity 400ms ease;
+  transition: opacity 400ms ease, transform 250ms ease;
 }
 
 .spiralviz-control.is-hidden {

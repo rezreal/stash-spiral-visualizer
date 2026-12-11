@@ -39,6 +39,8 @@ export interface SpiralSettings {
   well: number;
   /** 0..1 how soft the edges get */
   focus: number;
+  /** turning speed and sway follow the session phases */
+  phaseMotion: boolean;
 }
 
 /** what the viewer set; undefined = the model's default */
@@ -56,6 +58,7 @@ export interface SpiralConfig {
   flow: SpiralFlow;
   well: number;
   focus: number;
+  phaseMotion: boolean;
   /** seconds per model when cycling on its own; 0 = off */
   cycleSec: number;
   /** the models the cycle goes through (all when the setting is empty) */
@@ -103,7 +106,19 @@ export const SPIRAL_DEFAULTS: SpiralSettings = {
   flow: "fall",
   well: DEFAULT_WELL,
   focus: DEFAULT_FOCUS,
+  phaseMotion: true,
 };
+
+/** true / false from a boolean or "true" / "false" / "on" / "off" / "1" / "0", else undefined */
+export function readBool(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const v = value.trim().toLowerCase();
+    if (["true", "on", "yes", "1"].includes(v)) return true;
+    if (["false", "off", "no", "0"].includes(v)) return false;
+  }
+  return undefined;
+}
 
 /** A finite number from a number or a numeric string, else undefined. */
 export function readNumber(value: unknown): number | undefined {
@@ -204,6 +219,8 @@ export function parseSpiralConfig(settings: Record<string, unknown> | undefined)
     // 0..1, or a percentage
     well: unit(pct(readNumber(s.spiralWell)), DEFAULT_WELL),
     focus: unit(pct(readNumber(s.spiralFocus)), DEFAULT_FOCUS),
+    // a stash BOOLEAN shows "off" when unset, so the setting is the opt-out
+    phaseMotion: !(readBool(s.spiralSteady) ?? false),
     cycleSec: cycle === undefined || cycle <= 0 ? 0 : clamp(cycle, MIN_CYCLE_SEC, MAX_CYCLE_SEC),
     cycle: parseModelList(s.spiralCycle),
   };
@@ -228,6 +245,7 @@ export function resolveModel(config: SpiralConfig, model: ModelId = config.model
     flow: config.flow,
     well: config.well,
     focus: config.focus,
+    phaseMotion: config.phaseMotion,
   };
   byModel.set(model, out);
   return out;

@@ -85,15 +85,6 @@ export function parseStereoSettings(raw: Record<string, unknown> | null | undefi
   };
 }
 
-/** the mode after `mode` for the control's button */
-export function nextStereoMode(mode: StereoMode): StereoMode {
-  return STEREO_MODES[(STEREO_MODES.indexOf(mode) + 1) % STEREO_MODES.length];
-}
-
-export function stereoLabel(mode: StereoMode): string {
-  return mode === "sbs" ? "3D SBS" : mode === "sbs180" ? "3D 180°" : "2D";
-}
-
 /** 0 flat (pinhole onto the convergence plane), 1 equirectangular 180° */
 export type Projection = 0 | 1;
 

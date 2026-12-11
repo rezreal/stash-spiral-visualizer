@@ -8,12 +8,10 @@ import {
   KEYWORD_Z,
   keywordPlacements,
   monoKeywordPx,
-  nextStereoMode,
   parseStereoMode,
   parseStereoSettings,
   parseStereoSqueeze,
   STEREO_DEFAULTS,
-  stereoLabel,
   type StereoSettings,
 } from "../../src/render/stereo.ts";
 
@@ -38,13 +36,6 @@ describe("stereo settings", () => {
     assert.equal(parseStereoSettings({ stereoDepth: 5 }).depth, 2);
     assert.equal(parseStereoSettings({ stereoDepth: "-1" }).depth, 0);
     assert.equal(parseStereoSettings({ stereoDepth: "0,5" }).depth, 0.5);
-  });
-
-  it("cycles off -> sbs -> sbs180 -> off with labels", () => {
-    assert.equal(nextStereoMode("off"), "sbs");
-    assert.equal(nextStereoMode("sbs"), "sbs180");
-    assert.equal(nextStereoMode("sbs180"), "off");
-    assert.deepEqual(["off", "sbs", "sbs180"].map((m) => stereoLabel(m as never)), ["2D", "3D SBS", "3D 180°"]);
   });
 });
 

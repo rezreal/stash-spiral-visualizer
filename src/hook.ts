@@ -103,7 +103,7 @@ function samePulseAside(a: SpiralStatus, b: SpiralStatus): boolean {
 export type VrStereo = "off" | "sbs" | "sbs180";
 
 export interface VrStartOptions {
-  /** the stereo layout to stream (also sets the control's 2D/3D button); default: as it is */
+  /** the layout to stream ("off" = a 2D video); default: the stereo setting, else 180° */
   stereo?: VrStereo;
 }
 

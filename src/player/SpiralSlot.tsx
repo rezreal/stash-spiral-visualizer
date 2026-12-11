@@ -5,7 +5,6 @@
 // slot) mounted across scene changes; everything follows props.scene.
 import { FACTORIES } from "../render/factories.ts";
 import { nextVisualEntry, visualEntries } from "../render/host.ts";
-import { nextStereoMode, stereoLabel, type StereoMode } from "../render/stereo.ts";
 import { keywordEvents } from "../keywords/schedule.ts";
 import { captionUrl, loadCaptions } from "../keywords/load.ts";
 import { getRuntime } from "../runtime.ts";
@@ -95,7 +94,6 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
   const [off, setOff] = React.useState(rt.choices.off);
   const [choice, setChoice] = React.useState<string | undefined>(rt.choices.renderer);
   const [active, setActive] = React.useState<string | undefined>(undefined);
-  const [stereo, setStereo] = React.useState<StereoMode | undefined>(rt.choices.stereo);
   const xr = useImmersiveVrSupport();
   const [readout, setReadout] = React.useState("");
   const [shown, hold] = useControlVisibility(container);
@@ -151,14 +149,7 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
     engineRef.current = engine;
     // window.stashSpiralViz.startVr from other plugins (stash-webxr's Play in VR)
     const unregisterVr = rt.vr.register({
-      start: (opts) => {
-        if (opts.stereo) {
-          rt.choices.stereo = opts.stereo;
-          setStereo(opts.stereo);
-          engine.setStereo(opts.stereo); // now: the stream's size follows the layout
-        }
-        return engine.startVr();
-      },
+      start: (opts) => engine.startVr(opts.stereo),
       stop: () => engine.stopVr(),
     });
     return () => {
@@ -175,10 +166,6 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
   React.useEffect(() => {
     engineRef.current?.setRenderer(choice);
   }, [choice]);
-
-  React.useEffect(() => {
-    engineRef.current?.setStereo(stereo);
-  }, [stereo]);
 
   React.useEffect(() => {
     engineRef.current?.setEnabled(!off);
@@ -218,17 +205,8 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
     setChoice(next.key);
   }, [rt, next?.key]);
 
-  // the 3D switch: shown when stereo is set up, or the browser can do immersive VR (a headset)
-  const stereoMode = stereo ?? settings.stereo.mode;
-  const showStereo = settings.stereo.mode !== "off" || stereo !== undefined || xr;
-  const stereoCapable = FACTORIES.find((f) => f.id === activeEntry?.factoryId)?.stereo === true;
-  const onStereo = React.useCallback(() => {
-    setStereo((cur) => {
-      const n = nextStereoMode(cur ?? settings.stereo.mode);
-      rt.choices.stereo = n;
-      return n;
-    });
-  }, [rt, settings.stereo.mode]);
+  // the VR player button: on a headset browser (immersive VR supported), or when the stereo setting asks for 3D
+  const showVr = xr || settings.stereo.mode !== "off";
   // must run inside the click: fullscreen needs the user gesture
   const onVr = React.useCallback(() => {
     if (engineRef.current && !engineRef.current.startVr()) window.alert("This browser can't play the visuals as a video.");
@@ -244,13 +222,9 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
         rendererLabel={activeEntry?.label}
         nextLabel={next?.label}
         readout={readout}
-        stereoLabel={showStereo ? stereoLabel(stereoMode) : undefined}
-        nextStereoLabel={stereoLabel(nextStereoMode(stereoMode))}
-        stereoUnsupported={!stereoCapable}
         onToggle={onToggle}
         onSwitch={onSwitch}
-        onStereo={onStereo}
-        showVr={showStereo}
+        showVr={showVr}
         onVr={onVr}
         onHold={hold}
       />

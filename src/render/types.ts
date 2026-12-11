@@ -3,6 +3,13 @@
 // the audio graph; a renderer only draws. Both sides are built against this
 // file: change it only together.
 import type { StereoSettings } from "./stereo.ts";
+import type { PhaseName } from "../pulse/curve.ts";
+
+/** the session phase at the playback position and how far into it (0..1) */
+export interface SessionPosition {
+  phase: PhaseName;
+  progress: number;
+}
 
 /** What the core hands a renderer every animation frame. */
 export interface VisualFrame {
@@ -33,6 +40,8 @@ export interface VisualFrame {
    * picture. Only handed to renderers whose factory says `stereo: true`.
    */
   view?: StereoSettings;
+  /** where the session is (induction / trance / wake-up); missing when the length is unknown */
+  session?: SessionPosition;
 }
 
 /** The audio graph a renderer may tap (Butterchurn needs a node). */
