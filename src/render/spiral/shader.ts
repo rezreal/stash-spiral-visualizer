@@ -84,6 +84,8 @@ const float TAU = 6.28318530718;
 const float PI = 3.14159265359;
 const float Z0 = ${f(CONVERGE_Z)};
 const float LOG_K = 0.15;
+// zoom of the endless fall: e-folds of scale per unit of travel (one per rotation)
+const float FALL = 1.5;
 // angular scale of surface patterns in the 180 degree view: q = 1 at ~40 degrees
 const float DOME_Q = 1.43;
 
@@ -241,8 +243,25 @@ vec2 angles(vec2 q) {
 
 /** each model defines vec3 shade(vec3 ro, vec3 rd, float rView) */
 const MODELS: Record<ModelId, string> = {
-  // Archimedean arms with a little logarithmic winding toward the centre
+  // the endless fall: logarithmic arms look the same at every scale, so the
+  // zoom toward the centre (uTravel) never runs out while the arms twist
   classic: `
+float bandX(float r, float th) {
+  return uColorCount * (uArms * th / TAU + uTwist * 0.6 * (log(r) - FALL * uTravel));
+}
+vec3 shade(vec3 ro, vec3 rd, float rView) {
+  float dist;
+  vec2 q = surfaceHit(ro, rd, dist);
+  float r = max(length(q), 1e-4);
+  vec2 th = angles(q) + uAngle;
+  float xa = bandX(r, th.x);
+  float w = footprint(xa, bandX(r, th.y));
+  return bands(xa, w);
+}`,
+
+  // the original even arms (with a little logarithmic winding toward the centre):
+  // they slide outward as they turn, a steady flow rather than a fall
+  archimedean: `
 float bandX(float r, float th) {
   return uColorCount * (uArms * th / TAU + uTwist * (r + LOG_K * log(r)));
 }
@@ -256,10 +275,10 @@ vec3 shade(vec3 ro, vec3 rd, float rView) {
   return bands(xa, w);
 }`,
 
-  // logarithmic arms: self-similar, every ring of the picture looks alike
+  // many logarithmic arms, softly coloured, falling like the classic
   log: `
 float bandX(float r, float th) {
-  return uColorCount * (uArms * th / TAU - uTwist * 0.35 * log(r));
+  return uColorCount * (uArms * th / TAU + uTwist * 0.6 * (log(r) - FALL * uTravel));
 }
 vec3 shade(vec3 ro, vec3 rd, float rView) {
   float dist;
@@ -271,7 +290,7 @@ vec3 shade(vec3 ro, vec3 rd, float rView) {
   return bands(xa, w);
 }`,
 
-  // concentric rings drifting outward, gently rippled
+  // rings spaced by scale, endlessly opening from the centre, gently rippled
   rings: `
 vec3 shade(vec3 ro, vec3 rd, float rView) {
   float dist;
@@ -279,17 +298,18 @@ vec3 shade(vec3 ro, vec3 rd, float rView) {
   float r = max(length(q), 1e-4);
   float th = atan(q.y, q.x);
   float ripple = 0.035 * (1.0 + uDrive) * sin(uSides * th + uAngle) * smoothstep(0.0, 0.6, r);
-  float x = uColorCount * (uTwist * (r + ripple) - uTravel * 2.0);
+  float x = uColorCount * uTwist * 0.7 * (log(r) + ripple - FALL * uTravel);
   return bands(x, footprint1(x));
 }`,
 
-  // arms along twisting polygons
+  // logarithmic arms along polygons that twist with depth, falling endlessly
   star: `
 float bandX(float r, float th) {
+  float l = log(r) - FALL * uTravel;
   float seg = TAU / uSides;
-  float a = mod(th - uTwist * 0.12 * r, seg) - 0.5 * seg;
-  float rp = r * cos(a) / cos(0.5 * seg);
-  return uColorCount * (uArms * th / TAU + uTwist * rp);
+  float a = mod(th - 0.6 * l, seg) - 0.5 * seg;
+  float lp = l + log(cos(a) / cos(0.5 * seg));
+  return uColorCount * (uArms * th / TAU + uTwist * 0.55 * lp);
 }
 vec3 shade(vec3 ro, vec3 rd, float rView) {
   float dist;

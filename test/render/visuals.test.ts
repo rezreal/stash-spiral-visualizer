@@ -18,7 +18,7 @@ describe("visual entries (the control's switch)", () => {
   });
 
   it("cycles and wraps; unknown starts at the first", () => {
-    assert.equal(nextVisualEntry(entries, "spiral/classic")?.key, "spiral/log");
+    assert.equal(nextVisualEntry(entries, "spiral/classic")?.key, "spiral/archimedean");
     assert.equal(nextVisualEntry(entries, "rings")?.key, "spiral/classic");
     assert.equal(nextVisualEntry(entries, undefined)?.key, "spiral/classic");
     assert.equal(nextVisualEntry([], "x"), undefined);

@@ -5,7 +5,8 @@ A **UI-only** [stash](https://github.com/stashapp/stash) plugin (v0.31.0) for
 stash plays in its normal scene player, where they show a black frame. The
 plugin draws visuals over the player instead:
 
-- **hypnotic spirals** in ten models (default) that blend into each other,
+- **hypnotic spirals** in eleven models (default) that blend into each other
+  and pull you into an endless fall,
   or **MilkDrop presets** via Butterchurn,
 - pulsing at an **entrainment rate that follows the session's arc**:
   induction → trance → wake-up,
@@ -59,9 +60,11 @@ player (it stays while hovered or focused):
 - The **visual's name** - click to switch to the next one (page view): all
   spiral models in turn (each blends into the next), then MilkDrop and the
   Rings fallback.
-- **2D / 3D SBS / 3D 180°** - the stereo layout (page view). Shown when a
-  `stereo` setting is on or the browser supports immersive VR (a headset
-  browser); see [3D in a VR headset](#3d-in-a-vr-headset).
+- **2D / 3D SBS / 3D 180°** - the stereo layout (page view), and
+- **VR player** - the visuals as a fullscreen video for the headset's own
+  3D modes. Both are shown when a `stereo` setting is on or the browser
+  supports immersive VR (a headset browser); see
+  [3D in a VR headset](#3d-in-a-vr-headset).
 - The **phase and rate**, e.g. `Trance · 5.6 Hz`.
 
 ## Spiral models
@@ -71,10 +74,11 @@ with the control. Every model is drawn in 3D (the depth shows in stereo):
 
 | Model | Label | Look | Geometry |
 | --- | --- | --- | --- |
-| `classic` | Classic | Archimedean arms, black and off-white (the original) | funnel |
-| `log` | Vortex | logarithmic multi-arm spiral, self-similar, ocean blues | funnel |
-| `rings` | Ripples | concentric rings drifting out, gently rippled, calm blues | funnel |
-| `star` | Star | arms along twisting polygons (`spiralSides`) | funnel |
+| `classic` | Classic | two logarithmic arms, black and off-white: an endless fall | funnel |
+| `archimedean` | Archimedean | the original evenly spaced arms, a steady outward flow | funnel |
+| `log` | Vortex | many logarithmic arms, ocean blues, falling like the classic | funnel |
+| `rings` | Ripples | rings spaced by scale, endlessly opening from the centre, calm blues | funnel |
+| `star` | Star | logarithmic arms along polygons that twist with depth (`spiralSides`) | funnel |
 | `sunflower` | Sunflower | Fibonacci dots (13/21 parastichies) streaming outward | funnel |
 | `checker` | Op-art tunnel | checkerboard on the walls of a tube you glide through | tunnel |
 | `tunnel` | Wormhole | spiral stripes on a slowly breathing tube | tunnel |
@@ -93,9 +97,13 @@ The older `spiralColors` still works; `spiralPalette` wins when both are
 set.
 
 **Falling in.** By default (`spiralFlow` = `fall`) every model streams
-outward from its centre, the optical flow of moving forward into it: arms
-and rings slide out, the dots and the Droste squares zoom in, the tunnels
-glide toward you, the nebula's veils fly past. `pull` reverses it (the arms
+outward from its centre, the optical flow of moving forward into it. The
+spirals (Classic, Vortex, Star, Ripples), the dots and the Droste squares
+are self-similar - every ring looks like a smaller copy of the one outside
+it - so they zoom toward the centre and twist **forever** without running
+out: an endless fall into the spiral. The tunnels glide toward you, the
+nebula's veils fly past. The Archimedean model keeps the old even arms,
+which only slide outward as they turn. `pull` reverses it (the arms
 slide into the centre). `spiralWell` (0-100 %, default 50) bends the flat
 models into a funnel even in 2D, so the centre recedes and darkens and the
 eye falls toward it; 0 is flat.
@@ -115,19 +123,29 @@ tunnel, nebula"`.
 
 Headset browsers (Pico, Quest) can show a fullscreen video side by side in
 3D: the left half of the picture to the left eye, the right half to the
-right eye. Stash's fullscreen player is that picture, so the spiral can draw
-two views of a real 3D scene into the halves:
+right eye. Their 3D modes only use the frames of the `<video>` element
+itself, not what the page draws over it - and an audio-only scene's video
+has none (switching stash's own fullscreen player to 3D freezes and falls
+back to 2D). So the plugin plays the visuals as a video of their own:
 
-1. In stash, open the scene, press play and go fullscreen.
-2. Set the headset player to **3D side by side** (Pico: the goggles icon /
-   display mode in the fullscreen toolbar), or to **180° 3D** for the dome.
-3. Click the control's **2D** button until it says the same mode: `3D SBS`
-   or `3D 180°` (or set `stereo` to `sbs` / `sbs180` to start that way).
+1. In stash, open the scene and press play.
+2. Click the control's **2D** button until it says `3D SBS` or `3D 180°`
+   (or set `stereo` to `sbs` / `sbs180` to start that way).
+3. Click **VR player**: the spiral (with the keywords) becomes a live
+   fullscreen video (a `captureStream` of the visuals, muted; the scene's
+   own element keeps playing the sound, and play/pause in the headset player
+   is passed on to it).
+4. In the headset player's video settings pick the same mode: **3D side by
+   side** for `3D SBS`, **180° 3D** for `3D 180°`.
 
-The page can't tell what mode the headset player is in, so the two must be
-set to match. On a headset browser (`navigator.xr` reports immersive VR) the
-button is shown even when `stereo` is off; nothing switches by itself, since
-a page view outside the player would show two half pictures.
+Leaving fullscreen ends the VR player. The page can't tell what mode the
+headset player is in, so the two must be set to match. On a headset browser
+(`navigator.xr` reports immersive VR) the 2D/3D and VR player buttons are
+shown even when `stereo` is off; nothing switches by itself.
+
+Untested on a headset so far: whether the Pico player accepts a live stream
+in its 3D modes. If it doesn't, the next step is the plugin's own WebXR
+session.
 
 - **`sbs`**: a flat 3D screen. The spiral's surface sits at screen depth,
   its funnel or tunnel recedes behind it, keywords float in front.

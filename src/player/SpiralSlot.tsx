@@ -144,6 +144,9 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
       onReadout: setReadout,
       onVisual: setActive,
       onStatus: (s) => rt.status.push(s),
+      onVr: (on) => {
+        if (!on) console.info("[spiralviz] VR player closed");
+      },
     });
     engineRef.current = engine;
     return () => {
@@ -213,6 +216,10 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
       return n;
     });
   }, [rt, settings.stereo.mode]);
+  // must run inside the click: fullscreen needs the user gesture
+  const onVr = React.useCallback(() => {
+    if (engineRef.current && !engineRef.current.startVr()) window.alert("This browser can't play the visuals as a video.");
+  }, []);
 
   return stashPlayerApi().ReactDOM.createPortal(
     <>
@@ -230,6 +237,8 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
         onToggle={onToggle}
         onSwitch={onSwitch}
         onStereo={onStereo}
+        showVr={showStereo}
+        onVr={onVr}
         onHold={hold}
       />
     </>,

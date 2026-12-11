@@ -17,6 +17,9 @@
 // - Stereo: the setting, overridden by the control. Only renderers whose
 //   factory says `stereo` get the layout in their frames; the keyword layer
 //   follows whatever the mounted renderer draws.
+// - VR player (vrStream.ts): while on, the renderer draws at the stream's
+//   size and every frame is composited (with the keyword) into a live video
+//   that the headset's own player shows.
 import type { AudioRouter, MediaTap } from "../audio/tap.ts";
 import { createMediaTap } from "../audio/tap.ts";
 import { ZERO_BANDS, type Bands } from "../audio/bands.ts";
@@ -30,6 +33,8 @@ import type { AudioTap, RendererFactory, VisualFrame } from "../render/types.ts"
 import type { StashMarker } from "../scene.ts";
 import { brightnessDepth, type Settings } from "../settings.ts";
 import { createKeywordLayer } from "./keywordLayer.ts";
+import { startVrStream, streamPlacements, streamSize, type KeywordFrame, type VrStream } from "./vrStream.ts";
+import type { KeywordPlacement } from "../render/stereo.ts";
 import type { VideoHandle } from "./videoHandle.ts";
 
 export const MAX_DPR = 2;
@@ -58,6 +63,8 @@ export interface EngineDeps {
   /** the visual drawing now (its key, see render/host.ts visualEntries), undefined while none is */
   onVisual(key: string | undefined): void;
   onStatus(s: SpiralStatus): void;
+  /** the VR player stream started / ended */
+  onVr?(active: boolean): void;
 }
 
 export interface VisualEngine {
@@ -67,6 +74,9 @@ export interface VisualEngine {
   setRenderer(key: string | undefined): void;
   /** stereo layout; undefined = the setting */
   setStereo(mode: StereoMode | undefined): void;
+  /** plays the visuals as a fullscreen video for the headset's player; call from a click. False when it can't */
+  startVr(): boolean;
+  stopVr(): void;
   setEnabled(on: boolean): void;
   dispose(): void;
 }
@@ -80,6 +90,8 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   /** the variant the mounted renderer shows */
   let mountedVariant: string | undefined;
   const kw = createKeywordLayer(keywordEl);
+  let vr: VrStream | undefined;
+  let vrPlacements: KeywordPlacement[] = [];
   let disposed = false;
 
   let mounted: MountResult<HTMLCanvasElement> | undefined;
@@ -197,9 +209,15 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   }
 
   function applySize(): void {
-    if (mounted && size.w > 0 && size.h > 0) {
+    if (vr) {
+      // the stereo layout decides the frame's shape; the stream follows it live
+      vr.resize(streamSize(stereoSettings()));
+      vrPlacements = streamPlacements(stereoSettings(), vr.size());
+    }
+    const target = vr ? { w: vr.size().width, h: vr.size().height, dpr: 1 } : size;
+    if (mounted && target.w > 0 && target.h > 0) {
       try {
-        mounted.renderer.resize(size.w, size.h, size.dpr);
+        mounted.renderer.resize(target.w, target.h, target.dpr);
       } catch (err) {
         console.warn("[spiralviz] renderer resize failed", err);
       }
@@ -347,8 +365,13 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     // keywords: crossed while playing -> queued at the wall time they were due
     for (const k of crossing.update(pos, playing)) queue.push(k.text, now - (k.lateSec / rate) * 1000);
     const view = queue.tick(now);
-    if (view) kw.show(view.text, view.opacity, reduced ? 1 : 0.94 + 0.06 * ease(view.enter));
+    const kwScale = view ? (reduced ? 1 : 0.94 + 0.06 * ease(view.enter)) : 1;
+    if (view) kw.show(view.text, view.opacity, kwScale);
     else kw.hide();
+    if (vr) {
+      const k: KeywordFrame | undefined = view ? { text: view.text, opacity: view.opacity, scale: kwScale } : undefined;
+      vr.draw(mounted?.canvas, k, vrPlacements);
+    }
 
     if (now - lastReadoutAt >= READOUT_MS) {
       lastReadoutAt = now;
@@ -423,6 +446,34 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       }
       remount();
     },
+    startVr() {
+      if (vr) return true;
+      const s = stereoSettings();
+      try {
+        vr = startVrStream({
+          doc: document,
+          size: streamSize(s),
+          onEnd: () => {
+            vr = undefined;
+            applySize();
+            deps.onVr?.(false);
+          },
+          onPlay: () => void handle.video()?.play().catch(() => undefined),
+          onPause: () => handle.video()?.pause(),
+        });
+      } catch (err) {
+        console.warn("[spiralviz] the VR player could not start", err);
+        vr = undefined;
+        return false;
+      }
+      applySize();
+      deps.onVr?.(true);
+      schedule();
+      return true;
+    },
+    stopVr() {
+      vr?.stop();
+    },
     setStereo(mode) {
       if (mode === wantedStereo) return;
       wantedStereo = mode;
@@ -436,6 +487,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
         remount();
         schedule();
       } else {
+        vr?.stop();
         stop();
         unmount();
         resetKeywordView();
@@ -444,6 +496,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     },
     dispose() {
       if (disposed) return;
+      vr?.stop();
       stop();
       unmount();
       disposed = true;

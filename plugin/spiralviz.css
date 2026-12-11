@@ -153,3 +153,24 @@
     transition: none;
   }
 }
+
+/* the VR player's video (src/player/vrStream.ts): invisible until it is
+   fullscreen, so a refused fullscreen never covers the page */
+.spiralviz-vr-video {
+  height: 1px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  width: 1px;
+}
+
+.spiralviz-vr-video:fullscreen {
+  background: #000;
+  height: 100%;
+  object-fit: contain;
+  opacity: 1;
+  pointer-events: auto;
+  width: 100%;
+}

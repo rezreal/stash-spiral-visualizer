@@ -8,7 +8,7 @@ set -euo pipefail
 
 ID="spiralviz"
 NAME="Spiral Visualizer"
-DESC="Spiral visualizations for audio-only scenes: ten blending hypnotic spiral models or MilkDrop presets pulsing along the session arc, optional side-by-side 3D for VR headsets, with your keywords from the subtitles."
+DESC="Spiral visualizations for audio-only scenes: eleven blending hypnotic spiral models or MilkDrop presets pulsing along the session arc, optional side-by-side 3D for VR headsets, with your keywords from the subtitles."
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST="$ROOT/dist"

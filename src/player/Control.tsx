@@ -1,6 +1,7 @@
 // The small control in the player's top-left corner: visuals on/off, the
 // visual switch (cycles the spiral models, then the other renderers), the
-// 2D / 3D side-by-side switch and the phase + rate readout. Fades out after HIDE_AFTER_MS without mouse movement over the
+// 2D / 3D side-by-side switch, the VR player button and the phase + rate
+// readout. Fades out after HIDE_AFTER_MS without mouse movement over the
 // player; stays while hovered or focused (keyboard users).
 
 export const HIDE_AFTER_MS = 3000;
@@ -23,6 +24,9 @@ export interface ControlProps {
   onToggle(): void;
   onSwitch(): void;
   onStereo?(): void;
+  /** show the VR player button (headset browsers, or stereo set up) */
+  showVr?: boolean;
+  onVr?(): void;
   /** hovered or focused: keep showing */
   onHold(held: boolean): void;
 }
@@ -71,6 +75,17 @@ export function Control(props: ControlProps) {
           onClick={props.onStereo}
         >
           {props.stereoLabel}
+        </button>
+      )}
+      {enabled && props.showVr && (
+        <button
+          type="button"
+          className="spiralviz-btn spiralviz-vr"
+          aria-label="Play the visuals as a fullscreen video for the headset's player"
+          title="Opens the visuals as a fullscreen video: in the headset player pick the same mode as the 2D/3D button (e.g. 3D side by side)"
+          onClick={props.onVr}
+        >
+          VR player
         </button>
       )}
       {enabled && readout !== "" && <span className="spiralviz-readout">{readout}</span>}

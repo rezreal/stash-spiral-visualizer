@@ -1,7 +1,7 @@
 name: Spiral Visualizer
 description: >-
   Visuals for audio-only scenes (mp3/m4a sessions that show a black frame in
-  stash's player): hypnotic spirals in ten blending models or MilkDrop
+  stash's player): hypnotic spirals in eleven blending models or MilkDrop
   presets, optionally side by side in 3D for a VR headset, pulsing at a rate
   that follows the session's arc (induction, trance, wake-up), reacting to the
   audio, with your own keywords from the subtitles fading in once they have
@@ -131,7 +131,8 @@ settings:
   spiralModel:
     displayName: Spiral model
     description: >-
-      classic (default), log (Vortex), rings (Ripples), star, sunflower,
+      classic (default: two logarithmic arms, an endless fall), archimedean
+      (the original even arms), log (Vortex), rings (Ripples), star, sunflower,
       checker (Op-art tunnel), tunnel (Wormhole), droste, kaleido or nebula.
       The control's visual button clicks through all of them.
     type: STRING
@@ -222,7 +223,8 @@ settings:
       off (default), sbs (a flat 3D screen) or sbs180 (180° 3D dome), for a VR
       headset's fullscreen player set to the same mode. The control's 2D/3D
       button switches it for the page view; on a headset browser that button
-      is always shown. Only the spiral draws in 3D.
+      is always shown. Headset players only take a real video into their 3D
+      modes: use the control's VR player button. Only the spiral draws in 3D.
     type: STRING
   stereoSqueeze:
     displayName: 3D side-by-side squeeze

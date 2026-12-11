@@ -1,0 +1,208 @@
+// The visuals as a real video, for a headset browser's own video player.
+//
+// Headset players (the Pico browser's fullscreen player) only put the frames
+// of the <video> element itself into their 3D side-by-side / 180° modes, not
+// the page drawn over it - and an audio-only scene's video has no frames, so
+// switching the player to 3D freezes and falls back to 2D. Here the renderer's
+// canvas plus the keyword is composited onto a 2D canvas every frame, that
+// canvas becomes a live MediaStream (captureStream), and a muted <video>
+// playing the stream goes fullscreen. The headset player then gets real
+// frames to split into eyes. The scene's own element keeps playing the sound;
+// play/pause in the headset player is passed on to it.
+//
+// Untested on a headset: whether a given player accepts a MediaStream video
+// in its 3D modes is up to the player.
+
+import { keywordPlacements, STEREO_DEFAULTS, type KeywordPlacement, type StereoSettings } from "../render/stereo.ts";
+
+export interface StreamSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * The stream's frame size for a stereo layout: 16:9 for a flat picture and
+ * half SBS (each eye stretched back by the player), 32:9 for full SBS (two
+ * 16:9 eyes), 2:1 for 180° (two square 180° x 180° eyes).
+ */
+export function streamSize(s: StereoSettings | undefined): StreamSize {
+  if (!s || s.mode === "off") return { width: 1920, height: 1080 };
+  if (s.mode === "sbs180") return { width: 2880, height: 1440 };
+  if (s.squeeze === "full") return { width: 3840, height: 1080 };
+  return { width: 2560, height: 1440 };
+}
+
+/** the keyword placements on the stream's frame */
+export function streamPlacements(s: StereoSettings | undefined, size: StreamSize): KeywordPlacement[] {
+  return keywordPlacements(s ?? STEREO_DEFAULTS, size.width, size.height);
+}
+
+export interface KeywordFrame {
+  text: string;
+  opacity: number;
+  scale: number;
+}
+
+/** the 2D calls compositing uses (a fake implements it in tests) */
+export type Ctx2D = Pick<
+  CanvasRenderingContext2D,
+  | "drawImage"
+  | "fillRect"
+  | "fillText"
+  | "save"
+  | "restore"
+  | "translate"
+  | "scale"
+  | "fillStyle"
+  | "font"
+  | "textAlign"
+  | "textBaseline"
+  | "globalAlpha"
+  | "shadowColor"
+  | "shadowBlur"
+>;
+
+/** one stream frame: the visuals scaled to fill, then the keyword per eye */
+export function composite(
+  ctx: Ctx2D,
+  source: CanvasImageSource | undefined,
+  size: StreamSize,
+  keyword: KeywordFrame | undefined,
+  placements: readonly KeywordPlacement[],
+): void {
+  const { width, height } = size;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, width, height);
+  if (source) ctx.drawImage(source, 0, 0, width, height);
+  if (!keyword || keyword.text === "" || !(keyword.opacity > 0)) return;
+  for (const p of placements) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, keyword.opacity);
+    ctx.translate(p.x, p.y);
+    ctx.scale(p.scaleX * keyword.scale, keyword.scale);
+    ctx.font = `600 ${Math.round(p.fontPx)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = p.fontPx * 0.3;
+    ctx.fillStyle = "#fff";
+    ctx.fillText(keyword.text, 0, 0);
+    ctx.restore();
+  }
+}
+
+export interface VrStream {
+  size(): StreamSize;
+  /** a new frame shape (the stereo layout changed); the stream keeps running */
+  resize(size: StreamSize): void;
+  /** call right after the renderer drew (a WebGL canvas is only readable until the frame ends) */
+  draw(source: CanvasImageSource | undefined, keyword: KeywordFrame | undefined, placements: readonly KeywordPlacement[]): void;
+  stop(): void;
+}
+
+export interface VrStreamOptions {
+  doc: Document;
+  size: StreamSize;
+  /** the stream ended (fullscreen left, or it could not start) */
+  onEnd(): void;
+  /** the headset player's play / pause */
+  onPlay(): void;
+  onPause(): void;
+}
+
+type CaptureCanvas = HTMLCanvasElement & { captureStream?(fps?: number): MediaStream };
+type FsVideo = HTMLVideoElement & { webkitEnterFullscreen?(): void };
+
+/** whether this browser can stream a canvas into a video */
+export function canStream(doc: Document): boolean {
+  const c = doc.createElement("canvas") as CaptureCanvas;
+  return typeof c.captureStream === "function";
+}
+
+/**
+ * Starts the stream and asks for fullscreen on its video: call it from a
+ * click (fullscreen needs a user gesture). Throws when the browser can't
+ * capture a canvas.
+ */
+export function startVrStream(o: VrStreamOptions): VrStream {
+  const { doc } = o;
+  let size = o.size;
+  const canvas = doc.createElement("canvas") as CaptureCanvas;
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx || typeof canvas.captureStream !== "function") throw new Error("Spiral: this browser can't stream a canvas");
+  composite(ctx, undefined, size, undefined, []);
+  const stream = canvas.captureStream(60);
+
+  const video = doc.createElement("video") as FsVideo;
+  video.className = "spiralviz-vr-video";
+  video.muted = true;
+  video.playsInline = true;
+  video.autoplay = true;
+  video.srcObject = stream;
+  // inside the current fullscreen element (stash's player) if there is one: a
+  // descendant may always take over fullscreen
+  const parent = doc.fullscreenElement ?? doc.body;
+  parent.appendChild(video);
+
+  let stopped = false;
+  let wasFullscreen = false;
+  const onPlay = () => o.onPlay();
+  const onPause = () => o.onPause();
+  const onFs = () => {
+    if (doc.fullscreenElement === video) wasFullscreen = true;
+    else if (wasFullscreen) end();
+  };
+
+  function end(): void {
+    if (stopped) return;
+    stopped = true;
+    // listeners off first: removing a playing video fires pause, which must not pause the scene
+    video.removeEventListener("play", onPlay);
+    video.removeEventListener("pause", onPause);
+    doc.removeEventListener("fullscreenchange", onFs);
+    for (const t of stream.getTracks()) t.stop();
+    video.srcObject = null;
+    video.remove();
+    if (doc.fullscreenElement === video) void doc.exitFullscreen?.().catch(() => undefined);
+    o.onEnd();
+  }
+
+  doc.addEventListener("fullscreenchange", onFs);
+  void video.play().catch(() => undefined);
+  const fs = video.requestFullscreen?.();
+  if (fs) {
+    fs.then(
+      () => {
+        video.addEventListener("play", onPlay);
+        video.addEventListener("pause", onPause);
+      },
+      (err: unknown) => {
+        console.warn("[spiralviz] the VR player video could not go fullscreen", err);
+        end();
+      },
+    );
+  } else if (video.webkitEnterFullscreen) {
+    video.webkitEnterFullscreen();
+    video.addEventListener("webkitendfullscreen", () => end(), { once: true });
+  } else {
+    end();
+    throw new Error("Spiral: fullscreen is not available");
+  }
+
+  return {
+    size: () => size,
+    resize(next) {
+      if (next.width === size.width && next.height === size.height) return;
+      size = next;
+      canvas.width = size.width;
+      canvas.height = size.height;
+    },
+    draw(source, keyword, placements) {
+      if (!stopped) composite(ctx, source, size, keyword, placements);
+    },
+    stop: end,
+  };
+}

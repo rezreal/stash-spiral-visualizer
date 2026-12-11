@@ -10,6 +10,7 @@
 
 export type ModelId =
   | "classic"
+  | "archimedean"
   | "log"
   | "rings"
   | "star"
@@ -56,6 +57,7 @@ const D = (o: Partial<ModelDefaults>): ModelDefaults => ({
 /** in the control's cycle order; the first is the default */
 export const MODELS: readonly SpiralModel[] = [
   { id: "classic", label: "Classic", geometry: "surface", defaults: D({}) },
+  { id: "archimedean", label: "Archimedean", geometry: "surface", defaults: D({}) },
   { id: "log", label: "Vortex", geometry: "surface", defaults: D({ arms: 5, twist: 4, palette: "ocean", style: "colour" }) },
   { id: "rings", label: "Ripples", geometry: "surface", defaults: D({ twist: 5, sides: 6, speedRpm: 4, palette: "calm", style: "glow" }) },
   { id: "star", label: "Star", geometry: "surface", defaults: D({ arms: 1, twist: 7, sides: 5, palette: "violet", style: "classic" }) },
@@ -70,8 +72,9 @@ export const MODELS: readonly SpiralModel[] = [
 export const DEFAULT_MODEL: ModelId = "classic";
 
 const ALIASES: Record<string, ModelId> = {
-  archimedean: "classic",
+  even: "archimedean",
   spiral: "classic",
+  fall: "classic",
   logarithmic: "log",
   vortex: "log",
   ripples: "rings",
