@@ -143,9 +143,15 @@ headset player is in, so the two must be set to match. On a headset browser
 (`navigator.xr` reports immersive VR) the 2D/3D and VR player buttons are
 shown even when `stereo` is off; nothing switches by itself.
 
-Untested on a headset so far: whether the Pico player accepts a live stream
-in its 3D modes. If it doesn't, the next step is the plugin's own WebXR
-session.
+On the Pico the player accepts the stream in its 3D modes. **180° 3D** is
+the one to use: it fills your view, while side by side is a flat screen
+floating in front of you and the spiral looks small on it. The headset
+player shows the stream's time as `0:NaN:NaN` (a live stream has no
+length); seek with stash's own controls.
+
+The VR player renders the visuals at 50-100% of the stream's size
+(1920x1080 for side by side, 2048x1024 for 180°) and scales them up,
+adjusting every few seconds to keep about 45-60 frames per second.
 
 - **`sbs`**: a flat 3D screen. The spiral's surface sits at screen depth,
   its funnel or tunnel recedes behind it, keywords float in front.

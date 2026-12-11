@@ -33,7 +33,7 @@ import type { AudioTap, RendererFactory, VisualFrame } from "../render/types.ts"
 import type { StashMarker } from "../scene.ts";
 import { brightnessDepth, type Settings } from "../settings.ts";
 import { createKeywordLayer } from "./keywordLayer.ts";
-import { startVrStream, streamPlacements, streamSize, type KeywordFrame, type VrStream } from "./vrStream.ts";
+import { createRenderScale, startVrStream, streamPlacements, streamSize, type KeywordFrame, type RenderScale, type VrStream } from "./vrStream.ts";
 import type { KeywordPlacement } from "../render/stereo.ts";
 import type { VideoHandle } from "./videoHandle.ts";
 
@@ -92,6 +92,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   const kw = createKeywordLayer(keywordEl);
   let vr: VrStream | undefined;
   let vrPlacements: KeywordPlacement[] = [];
+  let vrScale: RenderScale | undefined;
   let disposed = false;
 
   let mounted: MountResult<HTMLCanvasElement> | undefined;
@@ -214,7 +215,8 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       vr.resize(streamSize(stereoSettings()));
       vrPlacements = streamPlacements(stereoSettings(), vr.size());
     }
-    const target = vr ? { w: vr.size().width, h: vr.size().height, dpr: 1 } : size;
+    // the renderer takes the scale as its device pixel ratio: fewer pixels to shade, drawImage scales up
+    const target = vr ? { w: vr.size().width, h: vr.size().height, dpr: vrScale?.value() ?? 1 } : size;
     if (mounted && target.w > 0 && target.h > 0) {
       try {
         mounted.renderer.resize(target.w, target.h, target.dpr);
@@ -329,6 +331,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     raf = 0;
     if (disposed || !enabled || !cfg) return;
     const dt = lastFrameAt === undefined ? 0 : Math.max(0, (now - lastFrameAt) / 1000);
+    if (vr && vrScale && vrScale.update(dt, now / 1000) !== undefined) applySize();
     lastFrameAt = now;
     const playing = handle.playing();
     const rate = handle.playbackRate();
@@ -451,6 +454,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
       if (vr) return true;
       const s = stereoSettings();
       try {
+        vrScale = createRenderScale();
         vr = startVrStream({
           doc: document,
           size: streamSize(s),

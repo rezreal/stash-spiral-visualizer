@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { composite, streamPlacements, streamSize, type Ctx2D } from "../../src/player/vrStream.ts";
+import { composite, createRenderScale, RENDER_SCALE_MIN, streamPlacements, streamSize, type Ctx2D } from "../../src/player/vrStream.ts";
 
 function fakeCtx() {
   const calls: string[] = [];
@@ -21,14 +21,14 @@ describe("VR player stream", () => {
   it("sizes the frame for the layout", () => {
     assert.deepEqual(streamSize(undefined), { width: 1920, height: 1080 });
     assert.deepEqual(streamSize({ mode: "off", squeeze: "half", depth: 1 }), { width: 1920, height: 1080 });
-    assert.deepEqual(streamSize({ mode: "sbs", squeeze: "half", depth: 1 }), { width: 2560, height: 1440 });
-    assert.deepEqual(streamSize({ mode: "sbs", squeeze: "full", depth: 1 }), { width: 3840, height: 1080 });
-    assert.deepEqual(streamSize({ mode: "sbs180", squeeze: "half", depth: 1 }), { width: 2880, height: 1440 }, "two square 180° eyes");
+    assert.deepEqual(streamSize({ mode: "sbs", squeeze: "half", depth: 1 }), { width: 1920, height: 1080 });
+    assert.deepEqual(streamSize({ mode: "sbs", squeeze: "full", depth: 1 }), { width: 2560, height: 720 });
+    assert.deepEqual(streamSize({ mode: "sbs180", squeeze: "half", depth: 1 }), { width: 2048, height: 1024 }, "two square 180° eyes");
   });
 
   it("composites the visuals and the keyword once per eye", () => {
     const { ctx, calls } = fakeCtx();
-    const size = streamSize({ mode: "sbs", squeeze: "half", depth: 1 });
+    const size = { width: 2560, height: 1440 };
     const places = streamPlacements({ mode: "sbs", squeeze: "half", depth: 1 }, size);
     composite(ctx, {} as CanvasImageSource, size, { text: "sleep", opacity: 0.5, scale: 1 }, places);
     assert.equal(calls[0], "fillRect(0,0,2560,1440)");
@@ -43,5 +43,36 @@ describe("VR player stream", () => {
       composite(ctx, undefined, { width: 10, height: 10 }, kw, streamPlacements(undefined, { width: 10, height: 10 }));
       assert.deepEqual(calls, ["fillRect(0,0,10,10)"]);
     }
+  });
+});
+
+describe("VR player render scale", () => {
+  function run(rs: ReturnType<typeof createRenderScale>, dt: number, seconds: number, t0: number): number {
+    let t = t0;
+    while (t < t0 + seconds) {
+      t += dt;
+      rs.update(dt, t);
+    }
+    return t;
+  }
+
+  it("steps down while frames are slow, not below the floor", () => {
+    const rs = createRenderScale(0.7);
+    run(rs, 1 / 30, 30, 0);
+    assert.equal(rs.value(), RENDER_SCALE_MIN);
+  });
+
+  it("steps back up while frames are quick, up to the full size", () => {
+    const rs = createRenderScale(0.5);
+    run(rs, 1 / 60, 30, 0);
+    assert.equal(rs.value(), 1);
+  });
+
+  it("waits between steps and ignores pauses", () => {
+    const rs = createRenderScale(0.7);
+    let changes = 0;
+    for (let t = 0; t < 1.9; t += 1 / 30) if (rs.update(1 / 30, t) !== undefined) changes++;
+    assert.ok(changes <= 1);
+    assert.equal(rs.update(5, 10), undefined, "a hidden tab's gap is not a slow frame");
   });
 });

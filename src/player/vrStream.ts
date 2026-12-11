@@ -27,9 +27,49 @@ export interface StreamSize {
  */
 export function streamSize(s: StereoSettings | undefined): StreamSize {
   if (!s || s.mode === "off") return { width: 1920, height: 1080 };
-  if (s.mode === "sbs180") return { width: 2880, height: 1440 };
-  if (s.squeeze === "full") return { width: 3840, height: 1080 };
-  return { width: 2560, height: 1440 };
+  if (s.mode === "sbs180") return { width: 2048, height: 1024 };
+  if (s.squeeze === "full") return { width: 2560, height: 720 };
+  return { width: 1920, height: 1080 };
+}
+
+export const RENDER_SCALE_START = 0.7;
+export const RENDER_SCALE_MIN = 0.5;
+
+/**
+ * The share of the stream's size the visuals render at (drawImage scales
+ * them up): headset GPUs can't raymarch a full stream frame and encode it at
+ * 60 fps. Starts at RENDER_SCALE_START, steps down while frames take longer
+ * than ~1/45 s and back up while they are quick, at most every 2 seconds.
+ */
+export interface RenderScale {
+  value(): number;
+  /** one frame's duration; returns the new scale when it changed */
+  update(dtSec: number, nowSec: number): number | undefined;
+}
+
+export function createRenderScale(start = RENDER_SCALE_START): RenderScale {
+  let scale = start;
+  let avg = 1 / 60;
+  let changedAt = -Infinity;
+  let frames = 0;
+  return {
+    value: () => scale,
+    update(dt, now) {
+      // skip pauses (tab hidden, debugger) and the first frames after a change
+      if (!(dt > 0) || dt > 0.25) return undefined;
+      avg += (dt - avg) * 0.1;
+      frames++;
+      if (frames < 30 || now - changedAt < 2) return undefined;
+      let next = scale;
+      if (avg > 1 / 45) next = Math.max(RENDER_SCALE_MIN, scale * 0.85);
+      else if (avg < 1 / 57) next = Math.min(1, scale * 1.1);
+      if (Math.abs(next - scale) < 0.01) return undefined;
+      scale = Math.round(next * 100) / 100;
+      changedAt = now;
+      frames = 0;
+      return scale;
+    },
+  };
 }
 
 /** the keyword placements on the stream's frame */
