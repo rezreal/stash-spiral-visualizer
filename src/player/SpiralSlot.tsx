@@ -8,6 +8,7 @@ import { nextVisualEntry, visualEntries } from "../render/host.ts";
 import { keywordEvents } from "../keywords/schedule.ts";
 import { captionUrl, loadCaptions } from "../keywords/load.ts";
 import { getRuntime } from "../runtime.ts";
+import { createVisualMemory, pageStorage } from "./visualMemory.ts";
 import { fileDuration, sceneId, shouldShow, type StashScene } from "../scene.ts";
 import { parseSettings, type Settings } from "../settings.ts";
 import { usePluginSettings } from "../ui/pluginApi.ts";
@@ -92,7 +93,8 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
   const engineRef = React.useRef<VisualEngine | undefined>(undefined);
 
   const [off, setOff] = React.useState(rt.choices.off);
-  const [choice, setChoice] = React.useState<string | undefined>(rt.choices.renderer);
+  const [memory] = React.useState(() => createVisualMemory(pageStorage()));
+  const [choice, setChoice] = React.useState<string | undefined>(() => memory.recall(sceneId(scene)) ?? rt.choices.renderer);
   const [active, setActive] = React.useState<string | undefined>(undefined);
   const xr = useImmersiveVrSupport();
   const [readout, setReadout] = React.useState("");
@@ -163,6 +165,12 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
     engineRef.current?.setConfig({ sceneId: id, settings, raw, markers, fileDuration: duration });
   }, [id, rawKey, markers, duration]);
 
+  // each scene starts with its own remembered pick, else the latest one (visualMemory.ts)
+  React.useEffect(() => {
+    const remembered = memory.recall(id);
+    if (remembered !== undefined) setChoice(remembered);
+  }, [memory, id]);
+
   React.useEffect(() => {
     engineRef.current?.setRenderer(choice);
   }, [choice]);
@@ -202,8 +210,9 @@ function SpiralOverlay(props: { scene: StashScene; settings: Settings; raw: Reco
   const onSwitch = React.useCallback(() => {
     if (!next) return;
     rt.choices.renderer = next.key;
+    memory.remember(id, next.key);
     setChoice(next.key);
-  }, [rt, next?.key]);
+  }, [rt, memory, id, next?.key]);
 
   // the VR player button: on a headset browser (immersive VR supported), or when the stereo setting asks for 3D
   const showVr = xr || settings.stereo.mode !== "off";

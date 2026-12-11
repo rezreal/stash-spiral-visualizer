@@ -9,7 +9,7 @@ import { createCalmCombiner, createStatusBroadcaster, createVrControl, type Calm
 export interface ViewChoices {
   /** the viewer turned the visuals off for this page view */
   off: boolean;
-  /** visual picked with the control ("spiral/tunnel", "butterchurn"); undefined = the setting */
+  /** visual picked with the control ("spiral/tunnel", "butterchurn") in this page view; the remembered picks are in player/visualMemory.ts */
   renderer?: string;
 }
 

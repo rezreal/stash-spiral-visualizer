@@ -57,9 +57,11 @@ Top-left of the player, fading out after 3 s without mouse movement over the
 player (it stays while hovered or focused):
 
 - **Visuals** on/off - for the rest of the page view (until reload).
-- The **visual's name** - click to switch to the next one (page view): all
-  spiral models in turn (each blends into the next), then MilkDrop and the
-  Rings fallback.
+- The **visual's name** - click to switch to the next one: all spiral
+  models in turn (each blends into the next), then MilkDrop and the Rings
+  fallback. The pick is remembered in this browser (localStorage), per
+  scene: a scene you picked for starts with its pick, any other scene with
+  your latest pick, and the `visual` setting applies until you first pick.
 - **VR player** - the visuals as a fullscreen 180° 3D video for the
   headset's own player (the page itself is always 2D). Shown on a headset
   browser (immersive VR supported) or when the `stereo` setting is set; see
