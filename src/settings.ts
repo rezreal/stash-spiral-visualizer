@@ -41,6 +41,8 @@ export interface Settings {
   keywordHoldMs: number;
   /** side-by-side stereo output (keys stereo, stereoSqueeze, stereoDepth) */
   stereo: StereoSettings;
+  /** frame rate, render scale and size drawn into the VR player video */
+  vrStats: boolean;
 }
 
 export const HZ_MIN = 0.5;
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keywordDelayMs: 300,
   keywordHoldMs: 900,
   stereo: STEREO_DEFAULTS,
+  vrStats: false,
 };
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -181,6 +184,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     keywordDelayMs: clamp(num(r.keywordDelayMs) ?? d.keywordDelayMs, 0, KEYWORD_DELAY_MAX_MS),
     keywordHoldMs: clamp(num(r.keywordHoldMs) ?? d.keywordHoldMs, KEYWORD_HOLD_MIN_MS, KEYWORD_HOLD_MAX_MS),
     stereo: parseStereoSettings(r),
+    vrStats: r.vrStats === true || r.vrStats === "true",
   };
 }
 

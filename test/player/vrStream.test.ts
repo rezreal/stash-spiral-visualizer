@@ -76,3 +76,18 @@ describe("VR player render scale", () => {
     assert.equal(rs.update(5, 10), undefined, "a hidden tab's gap is not a slow frame");
   });
 });
+
+describe("VR player stats", () => {
+  it("formats the line and draws it once per eye", async () => {
+    const { statsLine } = await import("../../src/player/vrStream.ts");
+    assert.equal(statsLine(52.4, 0.7, { width: 2048, height: 1024 }), "52 fps · 70 % · 2048x1024");
+    const calls: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, p: string) => (p in t ? t[p] : (...a: unknown[]) => void calls.push(`${p}:${String(a[0])}`)),
+      set: (t, p: string, v) => ((t[p] = v), true),
+    }) as unknown as Ctx2D;
+    const size = { width: 2048, height: 1024 };
+    composite(ctx, undefined, size, undefined, streamPlacements({ mode: "sbs180", squeeze: "half", depth: 1 }, size), "x");
+    assert.equal(calls.filter((c) => c === "fillText:x").length, 2);
+  });
+});

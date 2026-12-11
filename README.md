@@ -162,7 +162,10 @@ length); seek with stash's own controls.
 
 The VR player renders the visuals at 50-100% of the stream's size
 (1920x1080 for side by side, 2048x1024 for 180°) and scales them up,
-adjusting every few seconds to keep about 45-60 frames per second.
+adjusting every few seconds to keep about 45-60 frames per second. Turn on
+`vrStats` to see the frame rate and render size in the video: below ~40 fps
+at 50 % the headset can't keep up; a high frame rate with a slow-looking
+spiral is the motion itself (calm trance pace, see "Following the session").
 
 Layouts (`stereo`):
 
@@ -177,7 +180,7 @@ Layouts (`stereo`):
 - **`stereoDepth`**: 0-2, default 1 (natural 64 mm eye separation); lower it
   if the depth is uncomfortable, 0 is flat.
 
-Comfort: in stereo all motion runs at 60 % (turning and travelling depth
+Comfort: in stereo all motion runs at 85 % (turning and travelling depth
 fields are what make people queasy in a headset), and the photosensitivity
 limits below apply unchanged. Only the spiral draws in 3D; MilkDrop and the
 Rings fallback stay flat (their VR player video is 2D).
@@ -316,6 +319,7 @@ invalid values use the default, numbers are clamped.
 | `stereo` | STRING | `sbs180` | VR player layout: `sbs180` or `sbs`; setting it shows the VR player button everywhere |
 | `stereoSqueeze` | STRING | `half` | `half` (stretched halves) or `full` |
 | `stereoDepth` | NUMBER | 1 | 0-2, eye separation |
+| `vrStats` | BOOLEAN | off | frame rate / render size readout in the VR player video |
 | `butterchurnPresets` | STRING | – | Butterchurn: restrict to these preset names |
 | `butterchurnCycleSec` | NUMBER | 60 | Butterchurn: seconds per preset, 0 = no cycling |
 

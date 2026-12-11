@@ -60,7 +60,7 @@ export const REDUCED_MOTION_SPEED = 0.3;
 /** hard cap on the brightness modulation, whatever the frame asks */
 export const MAX_BRIGHTNESS_DEPTH = 0.1;
 /** speed factor while drawing side-by-side stereo (comfort in a headset) */
-export const STEREO_MOTION = 0.6;
+export const STEREO_MOTION = 0.85;
 /** pulse rate at which the phase pace is 1 */
 export const PACE_REF_HZ = 7;
 export const PACE_MIN = 0.6;

@@ -6,7 +6,7 @@ description: >-
   that follows the session's arc (induction, trance, wake-up), reacting to the
   audio, with your own keywords from the subtitles fading in once they have
   been spoken. No hard flashes.
-version: 0.6.0
+version: 0.7.0
 url: https://github.com/rezreal/stash-spiral-visualizer
 
 ui:
@@ -233,6 +233,12 @@ settings:
       settings. Setting it also shows the VR player button outside a headset
       browser. Only the spiral draws in 3D.
     type: STRING
+  vrStats:
+    displayName: VR player frame rate readout
+    description: >-
+      Shows the frame rate, the render size (50-100 %) and the video size in
+      the VR player video, to tell a slow headset from slow motion.
+    type: BOOLEAN
   stereoSqueeze:
     displayName: 3D side-by-side squeeze
     description: >-

@@ -35,7 +35,7 @@ import type { StashMarker } from "../scene.ts";
 import { brightnessDepth, type Settings } from "../settings.ts";
 import { createKeywordLayer } from "./keywordLayer.ts";
 import { sessionAt } from "./session.ts";
-import { createRenderScale, startVrStream, streamPlacements, streamSize, type KeywordFrame, type RenderScale, type VrStream } from "./vrStream.ts";
+import { statsLine, createRenderScale, startVrStream, streamPlacements, streamSize, type KeywordFrame, type RenderScale, type VrStream } from "./vrStream.ts";
 import type { KeywordPlacement } from "../render/stereo.ts";
 
 /** the VR player's layout when neither the setting nor the caller picks one: 180° fills the view */
@@ -100,6 +100,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
   let vr: VrStream | undefined;
   let vrPlacements: KeywordPlacement[] = [];
   let vrScale: RenderScale | undefined;
+  let vrFps = 60;
   let disposed = false;
 
   let mounted: MountResult<HTMLCanvasElement> | undefined;
@@ -344,6 +345,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     raf = 0;
     if (disposed || !enabled || !cfg) return;
     const dt = lastFrameAt === undefined ? 0 : Math.max(0, (now - lastFrameAt) / 1000);
+    if (vr && dt > 0 && dt < 0.5) vrFps += (1 / dt - vrFps) * 0.05;
     if (vr && vrScale && vrScale.update(dt, now / 1000) !== undefined) applySize();
     lastFrameAt = now;
     const playing = handle.playing();
@@ -387,7 +389,7 @@ export function createVisualEngine(deps: EngineDeps): VisualEngine {
     else kw.hide();
     if (vr) {
       const k: KeywordFrame | undefined = view ? { text: view.text, opacity: view.opacity, scale: kwScale } : undefined;
-      vr.draw(mounted?.canvas, k, vrPlacements);
+      vr.draw(mounted?.canvas, k, vrPlacements, cfg?.settings.vrStats ? statsLine(vrFps, vrScale?.value() ?? 1, vr.size()) : undefined);
     }
 
     if (now - lastReadoutAt >= READOUT_MS) {

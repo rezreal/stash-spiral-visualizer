@@ -109,12 +109,14 @@ export function composite(
   size: StreamSize,
   keyword: KeywordFrame | undefined,
   placements: readonly KeywordPlacement[],
+  stats?: string,
 ): void {
   const { width, height } = size;
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, width, height);
   if (source) ctx.drawImage(source, 0, 0, width, height);
+  if (stats) drawStats(ctx, stats, placements, size);
   if (!keyword || keyword.text === "" || !(keyword.opacity > 0)) return;
   for (const p of placements) {
     ctx.save();
@@ -132,12 +134,36 @@ export function composite(
   }
 }
 
+/** the vrStats line, low in the view of each eye (both eyes get it, so it fuses) */
+function drawStats(ctx: Ctx2D, text: string, placements: readonly KeywordPlacement[], size: StreamSize): void {
+  const px = Math.round(size.height * 0.03);
+  const eyes = placements.length > 0 ? placements : [{ x: size.width / 2, y: 0, fontPx: px, scaleX: 1 }];
+  for (const p of eyes) {
+    ctx.save();
+    ctx.translate(p.x, size.height * 0.72);
+    ctx.scale(p.scaleX, 1);
+    ctx.font = `600 ${px}px ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+    ctx.fillRect(-px * 7, -px * 0.75, px * 14, px * 1.5);
+    ctx.fillStyle = "#9f9";
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+}
+
+/** "52 fps · 70 % · 2048x1024" */
+export function statsLine(fps: number, scale: number, size: StreamSize): string {
+  return `${Math.round(fps)} fps · ${Math.round(scale * 100)} % · ${size.width}x${size.height}`;
+}
+
 export interface VrStream {
   size(): StreamSize;
   /** a new frame shape (the stereo layout changed); the stream keeps running */
   resize(size: StreamSize): void;
   /** call right after the renderer drew (a WebGL canvas is only readable until the frame ends) */
-  draw(source: CanvasImageSource | undefined, keyword: KeywordFrame | undefined, placements: readonly KeywordPlacement[]): void;
+  draw(source: CanvasImageSource | undefined, keyword: KeywordFrame | undefined, placements: readonly KeywordPlacement[], stats?: string): void;
   stop(): void;
 }
 
@@ -240,8 +266,8 @@ export function startVrStream(o: VrStreamOptions): VrStream {
       canvas.width = size.width;
       canvas.height = size.height;
     },
-    draw(source, keyword, placements) {
-      if (!stopped) composite(ctx, source, size, keyword, placements);
+    draw(source, keyword, placements, stats) {
+      if (!stopped) composite(ctx, source, size, keyword, placements, stats);
     },
     stop: end,
   };
